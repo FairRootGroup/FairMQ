@@ -336,7 +336,7 @@ The workflows are in [`.github/workflows/`](https://github.com/FairRootGroup/Fai
 | `fair-software` | Each push | Measures the compliance with the recommendations of fair-software.eu. |
 | `Spack Buildcache` | Each week, a manual start, and a push to `dev` or `master` that changes the Spack files of the CI | Builds the dependencies of the CI and stores them in a Spack build cache. |
 
-The CI gets its dependencies from the Spack environments in `test/ci/`. Dependabot updates the GitHub Actions, the Git submodules and the npm packages of the documentation each month, with pull requests to `dev`.
+The CI gets its dependencies from the Spack environments in `test/ci/`. The Spack repository `test/ci/spack_repo/fairmq_ci` adds packages and versions that Spack does not have yet: Boost 1.92.0 and a libstdc++ for the thread sanitizer. The environments `latest` and `tsan` do not pin a Boost version, thus they get the newest Boost of this repository. Dependabot updates the GitHub Actions, the Git submodules and the npm packages of the documentation each month, with pull requests to `dev`.
 
 ## Report a problem
 
