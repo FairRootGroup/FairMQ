@@ -37,7 +37,7 @@ jobs:
           env: ${{ matrix.env }}
 
       - name: ccache
-        uses: hendrikmuhs/ccache-action@d62db5f07c26379fc4b4e0916f098a92573c3b03 # v1.2.23
+        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
         with:
           key: ${{ github.job }}-${{ matrix.env }}-gcc${{ matrix.gcc }}
           max-size: 500M
@@ -85,7 +85,7 @@ jobs:
           gcc: '14'
 
       - name: ccache
-        uses: hendrikmuhs/ccache-action@d62db5f07c26379fc4b4e0916f098a92573c3b03 # v1.2.23
+        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
         with:
           key: ${{ github.job }}
           max-size: 500M
@@ -152,7 +152,7 @@ jobs:
           env: ${{ matrix.sanitizer.env }}
 
       - name: ccache
-        uses: hendrikmuhs/ccache-action@d62db5f07c26379fc4b4e0916f098a92573c3b03 # v1.2.23
+        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
         with:
           key: ${{ github.job }}-${{ matrix.sanitizer.name }}
           max-size: 500M
@@ -250,7 +250,7 @@ jobs:
             libgrpc++-dev libprotobuf-dev libabsl-dev
 
       - name: ccache
-        uses: hendrikmuhs/ccache-action@d62db5f07c26379fc4b4e0916f098a92573c3b03 # v1.2.23
+        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
         with:
           key: ${{ github.job }}-llvm${{ matrix.llvm }}
           max-size: 500M
@@ -292,7 +292,7 @@ jobs:
           gcc: '14'
 
       - name: ccache
-        uses: hendrikmuhs/ccache-action@d62db5f07c26379fc4b4e0916f098a92573c3b03 # v1.2.23
+        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
         with:
           key: ${{ github.job }}
           max-size: 500M
