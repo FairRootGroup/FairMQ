@@ -28,10 +28,15 @@ struct execute_result
  * Execute given command in forked process and capture stdout output
  * and exit code.
  *
- * @param[in] cmd Command to execute
+ * @param[in] cmd Command to execute. It is split into arguments at spaces;
+ *                double quotes group spaces into one argument, \" is a literal
+ *                double quote. No other shell syntax. An executable name
+ *                without a slash is searched in $PATH.
  * @param[in] prefix How to prefix each captured output line with
  * @param[in] input Data which is sent to stdin of the child process
  * @return Captured stdout output and exit code
+ * @throws std::system_error if the child process cannot be started
+ * @throws std::invalid_argument if cmd has no program
  */
 execute_result execute(const std::string& cmd,
                        const std::string& prefix = "",

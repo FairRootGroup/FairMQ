@@ -23,6 +23,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace
@@ -163,6 +164,25 @@ TEST(Execute, OutputAndExitCode)
     EXPECT_EQ(result.exit_code, 3);
     EXPECT_NE(result.console_out.find("[p] out\n"), string::npos) << result.console_out;
     EXPECT_NE(result.console_out.find("[p] error: err\n"), string::npos) << result.console_out;
+}
+
+TEST(Execute, Arguments)
+{
+    // double quotes group spaces into one argument, \" is a literal quote
+    auto const result = execute(R"(printf "<%s>\n" "a  b" c "say \"hi\"")");
+    EXPECT_EQ(result.exit_code, 0);
+    EXPECT_NE(result.console_out.find("<a  b>\n<c>\n<say \"hi\">\n"), string::npos) << result.console_out;
+}
+
+TEST(Execute, ExecutableWithPath)
+{
+    auto const result = execute(R"(/bin/sh -c "exit 4")");
+    EXPECT_EQ(result.exit_code, 4);
+}
+
+TEST(Execute, UnknownExecutable)
+{
+    EXPECT_THROW(execute("fairmq-test-no-such-executable"), system_error);
 }
 
 TEST(Execute, Input)
