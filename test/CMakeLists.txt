@@ -265,6 +265,7 @@ add_testsuite(Tools
     SOURCES
     ${CMAKE_CURRENT_BINARY_DIR}/runner.cxx
     tools/_network.cxx
+    tools/_spawn.cxx
     tools/_tools.cxx
 
     LINKS FairMQ

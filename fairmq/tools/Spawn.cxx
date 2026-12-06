@@ -1,0 +1,180 @@
+/********************************************************************************
+ *    Copyright (C) 2026 GSI Helmholtzzentrum fuer Schwerionenforschung GmbH    *
+ *                                                                              *
+ *              This software is distributed under the terms of the             *
+ *              GNU Lesser General Public Licence (LGPL) version 3,             *
+ *                  copied verbatim in the file "LICENSE"                       *
+ ********************************************************************************/
+
+#include <fairmq/tools/Spawn.h>
+
+#include <cerrno>
+#include <csignal>       // sigset_t
+#include <fcntl.h>       // O_CLOEXEC, fcntl
+#include <spawn.h>       // posix_spawnp
+#include <stdexcept>
+#include <sys/stat.h>    // stat
+#include <sys/wait.h>    // waitpid
+#include <system_error>
+#include <unistd.h>      // pipe, close, access
+
+extern char** environ;
+
+namespace fair::mq::tools
+{
+
+namespace
+{
+
+/// Throw std::system_error if rc (an errno value) is not 0
+void Check(int rc, const char* what)
+{
+    if (rc != 0) {
+        throw std::system_error(rc, std::system_category(), what);
+    }
+}
+
+/// Owns a posix_spawn_file_actions_t
+class FileActions
+{
+  public:
+    FileActions() { Check(posix_spawn_file_actions_init(&fActions), "posix_spawn_file_actions_init"); }
+    FileActions(const FileActions&) = delete;
+    FileActions& operator=(const FileActions&) = delete;
+    FileActions(FileActions&&) = delete;
+    FileActions& operator=(FileActions&&) = delete;
+    ~FileActions() { posix_spawn_file_actions_destroy(&fActions); }
+
+    /// In the child, make fd the descriptor target. -1 keeps target as it is.
+    void Dup2(int fd, int target)
+    {
+        if (fd >= 0) {
+            // dup2() clears the close-on-exec flag of the new descriptor
+            Check(posix_spawn_file_actions_adddup2(&fActions, fd, target), "posix_spawn_file_actions_adddup2");
+        }
+    }
+    const posix_spawn_file_actions_t* Get() const { return &fActions; }
+
+  private:
+    posix_spawn_file_actions_t fActions{};
+};
+
+/// Owns a posix_spawnattr_t
+class Attributes
+{
+  public:
+    Attributes() { Check(posix_spawnattr_init(&fAttr), "posix_spawnattr_init"); }
+    Attributes(const Attributes&) = delete;
+    Attributes& operator=(const Attributes&) = delete;
+    Attributes(Attributes&&) = delete;
+    Attributes& operator=(Attributes&&) = delete;
+    ~Attributes() { posix_spawnattr_destroy(&fAttr); }
+
+    void ClearSignalMask()
+    {
+        sigset_t noSignals;
+        sigemptyset(&noSignals);
+        Check(posix_spawnattr_setsigmask(&fAttr, &noSignals), "posix_spawnattr_setsigmask");
+        Check(posix_spawnattr_setflags(&fAttr, POSIX_SPAWN_SETSIGMASK), "posix_spawnattr_setflags");
+    }
+    const posix_spawnattr_t* Get() const { return &fAttr; }
+
+  private:
+    posix_spawnattr_t fAttr{};
+};
+
+} // namespace
+
+void FileDescriptor::Close()
+{
+    if (fFd >= 0) {
+        close(fFd);
+        fFd = -1;
+    }
+}
+
+Pipe MakePipe()
+{
+    int fds[2];
+#ifdef __linux__
+    if (pipe2(fds, O_CLOEXEC) != 0) {
+        throw std::system_error(errno, std::system_category(), "pipe2");
+    }
+#else
+    // no pipe2() on macOS: a concurrent fork() can get the ends before fcntl()
+    if (pipe(fds) != 0) {
+        throw std::system_error(errno, std::system_category(), "pipe");
+    }
+    fcntl(fds[0], F_SETFD, FD_CLOEXEC);
+    fcntl(fds[1], F_SETFD, FD_CLOEXEC);
+#endif
+    return {FileDescriptor(fds[0]), FileDescriptor(fds[1])};
+}
+
+std::string FindExecutable(const std::string& name, const std::string& path)
+{
+    std::string::size_type begin = 0;
+    while (begin <= path.size()) {
+        auto end = path.find(':', begin);
+        if (end == std::string::npos) {
+            end = path.size();
+        }
+        std::string const dir(path, begin, end - begin);
+        auto const candidate = (dir.empty() ? std::string(".") : dir) + "/" + name;
+        struct stat info{};
+        if (stat(candidate.c_str(), &info) == 0 && S_ISREG(info.st_mode)
+            && access(candidate.c_str(), X_OK) == 0) {
+            return candidate;
+        }
+        begin = end + 1;
+    }
+    return {};
+}
+
+pid_t Spawn(const std::vector<std::string>& args, StdIO stdio)
+{
+    if (args.empty()) {
+        throw std::invalid_argument("fair::mq::tools::Spawn: no program");
+    }
+    // posix_spawnp() takes char* const argv[], but does not change the strings
+    std::vector<std::string> argStrings(args);
+    std::vector<char*> argv;
+    argv.reserve(argStrings.size() + 1);
+    for (auto& arg : argStrings) {
+        argv.push_back(arg.data());
+    }
+    argv.push_back(nullptr);
+
+    FileActions actions;
+    actions.Dup2(stdio.in, STDIN_FILENO);
+    actions.Dup2(stdio.out, STDOUT_FILENO);
+    actions.Dup2(stdio.err, STDERR_FILENO);
+    Attributes attr;
+    attr.ClearSignalMask();
+
+    pid_t pid = -1;
+    if (int const rc = posix_spawnp(&pid, argv[0], actions.Get(), attr.Get(), argv.data(), environ);
+        rc != 0) {
+        throw std::system_error(rc, std::system_category(), "cannot start '" + args[0] + "'");
+    }
+    return pid;
+}
+
+int Wait(pid_t pid)
+{
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0) {
+        if (errno != EINTR) {
+            throw std::system_error(errno, std::system_category(), "waitpid");
+        }
+    }
+    if (WIFEXITED(status)) {
+        return WEXITSTATUS(status);
+    }
+    if (WIFSIGNALED(status)) {
+        return WTERMSIG(status);
+    }
+    return status;
+}
+
+} // namespace fair::mq::tools

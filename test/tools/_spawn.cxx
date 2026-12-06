@@ -1,0 +1,105 @@
+/********************************************************************************
+ *    Copyright (C) 2026 GSI Helmholtzzentrum fuer Schwerionenforschung GmbH    *
+ *                                                                              *
+ *              This software is distributed under the terms of the             *
+ *              GNU Lesser General Public Licence (LGPL) version 3,             *
+ *                  copied verbatim in the file "LICENSE"                       *
+ ********************************************************************************/
+
+#include <fairmq/tools/Spawn.h>
+
+#include <gtest/gtest.h>
+
+#include <csignal>
+#include <fcntl.h>
+#include <stdexcept>
+#include <string>
+#include <system_error>
+#include <unistd.h>
+
+namespace
+{
+
+using namespace std;
+using namespace fair::mq::tools;
+
+TEST(Spawn, ExitCode)
+{
+    EXPECT_EQ(Wait(Spawn({"sh", "-c", "exit 3"})), 3);
+}
+
+TEST(Spawn, ExecutableWithPath)
+{
+    EXPECT_EQ(Wait(Spawn({"/bin/sh", "-c", "exit 4"})), 4);
+}
+
+TEST(Spawn, Signal)
+{
+    auto const pid = Spawn({"sleep", "30"});
+    ASSERT_EQ(kill(pid, SIGTERM), 0);
+    EXPECT_EQ(Wait(pid), SIGTERM);
+}
+
+TEST(Spawn, UnknownExecutable)
+{
+    EXPECT_THROW(Spawn({"fairmq-test-no-such-executable"}), system_error);
+}
+
+TEST(Spawn, NoProgram)
+{
+    EXPECT_THROW(Spawn({}), invalid_argument);
+}
+
+TEST(Spawn, StdIO)
+{
+    Pipe in = MakePipe();
+    Pipe out = MakePipe();
+    auto const pid = Spawn({"cat"}, {in.read.Get(), out.write.Get(), -1});
+    // the ends of the child, closed in this process: the output pipe gets EOF
+    // when the child exits
+    in.read.Close();
+    out.write.Close();
+
+    string const text("through the child\n");
+    ASSERT_EQ(write(in.write.Get(), text.data(), text.size()), static_cast<ssize_t>(text.size()));
+    in.write.Close();   // EOF for cat
+
+    string received;
+    char buffer[64];
+    ssize_t n = 0;
+    while ((n = read(out.read.Get(), buffer, sizeof(buffer))) > 0) {
+        received.append(buffer, static_cast<size_t>(n));
+    }
+    EXPECT_EQ(received, text);
+    EXPECT_EQ(Wait(pid), 0);
+}
+
+TEST(Spawn, PipeIsCloseOnExec)
+{
+    Pipe const pipe = MakePipe();
+    EXPECT_NE(fcntl(pipe.read.Get(), F_GETFD) & FD_CLOEXEC, 0);
+    EXPECT_NE(fcntl(pipe.write.Get(), F_GETFD) & FD_CLOEXEC, 0);
+}
+
+TEST(Spawn, FileDescriptorOwnership)
+{
+    Pipe pipe = MakePipe();
+    int const fd = pipe.read.Get();
+    FileDescriptor moved(std::move(pipe.read));
+    EXPECT_EQ(pipe.read.Get(), -1);
+    EXPECT_EQ(moved.Get(), fd);
+    moved.Close();
+    EXPECT_EQ(moved.Get(), -1);
+    EXPECT_EQ(fcntl(fd, F_GETFD), -1);   // closed
+}
+
+TEST(Spawn, FindExecutable)
+{
+    EXPECT_EQ(FindExecutable("sh", "/fairmq-test-no-such-dir:/bin"), "/bin/sh");
+    EXPECT_EQ(FindExecutable("fairmq-test-no-such-executable", "/bin:/usr/bin"), "");
+    EXPECT_EQ(FindExecutable("sh", ""), "");
+    // a directory is not an executable file
+    EXPECT_EQ(FindExecutable("bin", "/"), "");
+}
+
+} // namespace

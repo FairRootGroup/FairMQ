@@ -99,6 +99,7 @@ if(BUILD_FAIRMQ)
     plugins/Builtin.h
     plugins/config/Config.h
     plugins/control/Control.h
+    tools/Spawn.h
     zeromq/Common.h
     zeromq/Context.h
     zeromq/Message.h
@@ -136,6 +137,7 @@ if(BUILD_FAIRMQ)
     tools/Network.cxx
     tools/Process.cxx
     tools/Semaphore.cxx
+    tools/Spawn.cxx
     tools/Unique.cxx
   )
 
