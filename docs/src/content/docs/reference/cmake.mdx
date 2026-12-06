@@ -57,7 +57,7 @@ The error also occurs when the value `ON` is in the cache from an earlier config
 | --- | --- | --- | --- |
 | Threads | any | `BUILD_FAIRMQ` | public |
 | FairLogger | 1.6.0 or later | `BUILD_FAIRMQ` | public |
-| Boost | 1.66 or later, but not 1.88 | `BUILD_FAIRMQ` | public |
+| Boost | 1.66 or later | `BUILD_FAIRMQ` | public |
 | ZeroMQ | 4.1.4 or later | `BUILD_FAIRMQ` | private |
 | PicoSHA2 | bundled | `BUILD_FAIRMQ` | bundled |
 | GoogleTest | bundled | `BUILD_TESTING` | bundled, or private with `USE_EXTERNAL_GTEST` |
@@ -74,8 +74,6 @@ The kinds have these effects:
   - FairCMakeModules: the configure step installs the bundled copy into `extern/FairCMakeModules_install` in the build directory. The log is `extern/FairCMakeModules/build.log` in the build directory.
   - GoogleTest: the build compiles the bundled copy as part of the FairMQ build, with `FetchContent`. Thus it uses the same compiler and flags. It is not installed.
   - PicoSHA2: a header-only library.
-
-Boost 1.88 replaced the Boost.Process API with version 2. With Boost 1.88, the configure step stops with an error. With Boost 1.89 or later, FairMQ uses the header `boost/process/v1.hpp`.
 
 To find a package in a location that is not standard, add its prefix to `CMAKE_PREFIX_PATH`. Or set `<NAME>_ROOT`, with the package name in upper case, for example `-DFAIRLOGGER_ROOT=/opt/fairlogger`. `find_package2()` also reads an environment variable with the same name.
 

@@ -34,6 +34,8 @@ The segments and the regions are objects of Boost.Interprocess. Their layout in 
 These changes are on the branch `dev` after v1.11.0. They are not in a release yet. [All changes](https://github.com/FairRootGroup/FairMQ/compare/v1.11.0...dev).
 
 - **New**: `fair::mq::tools::execute()` has an overload with a timeout of type `std::chrono::milliseconds`. It stops the child process with `SIGKILL` after the timeout. The old overload has no limit. See [`execute()`](/api/fair/mq/tools/#execute-2) and [Process.h](/reference/tools/#processh).
+- **Changed**: FairMQ no longer uses Boost.Process. `fair::mq::tools::execute()` and the start of `fairmq-shmmonitor` use `posix_spawn()` through a new internal C++ interface (`fairmq/tools/Spawn.h`, not installed). The arguments of the command line of `execute()` are the same as before. If the child cannot start, `execute()` throws `std::system_error`, as before ([#531](https://github.com/FairRootGroup/FairMQ/issues/531)). See [Process.h](/reference/tools/#processh).
+- **Build**: FairMQ builds with Boost 1.88 again. The configure step no longer stops with an error for this version.
 - **Fixed**: shmem: a message that received a block of a region, was rebuilt, and then received a block of a second region released this block to the first region. Now each block goes back to its own region.
 - **Fixed**: shmem: a thread that creates a region and a thread that opens a region in the same session can no longer deadlock.
 - **Fixed**: shmem: a region callback that calls the transport while the region is removed no longer blocks. Before, this blocked all processes of the session.
