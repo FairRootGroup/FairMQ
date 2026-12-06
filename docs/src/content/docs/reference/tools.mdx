@@ -179,17 +179,20 @@ execute_result execute(const std::string& cmd,
 
 | Parameter | Effect |
 | --- | --- |
-| `cmd` | The command line. For shell syntax, for example a redirection, run it with `sh -c`, as the test below does. |
+| `cmd` | The command line. `execute()` splits it into arguments at spaces. Double quotes put spaces into one argument and are removed. `\"` is a double quote in an argument. If the first argument has no `/`, `execute()` searches it in `$PATH`. There is no other shell syntax: for example for a redirection, run the command with `sh -c`, as the test below does. |
 | `prefix` | The text before each line of the output, for example `"[sampler] "`. |
 | `input` | Text for the standard input of the child. `execute()` writes it 1000 ms after the start. It does not close the standard input after that. |
 | `sig` | A signal, for example `SIGINT`. If it is not `-1`, `execute()` sends it to the child 2000 ms after the start. |
 | `timeout` | [Second overload](/api/fair/mq/tools/#execute-2) only. After this time, `execute()` stops the child with `SIGKILL`. `0` means no limit. The first overload has no limit. |
 
+`execute()` starts the child with `posix_spawnp()`. If the child cannot start, for example because
+the executable is not found, `execute()` throws `std::system_error`.
+
 The [overload with `timeout`](/api/fair/mq/tools/#execute-2) is on `dev` and is not in a release yet (see
 [Release notes](/project/release-notes/#unreleased-on-dev)).
 
 `execute()` writes each line to `std::cout` and to `console_out`, with the prefix
-([Process.cxx](/source/fairmq/tools/Process.cxx/#L72-L201)):
+([Process.cxx](/source/fairmq/tools/Process.cxx/#L100-L240)):
 
 - first the command, then `fair::mq::tools::execute: pid: <pid>`,
 - each line of the standard output of the child,

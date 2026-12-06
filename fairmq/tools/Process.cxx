@@ -1,5 +1,5 @@
 /********************************************************************************
- * Copyright (C) 2017-2025 GSI Helmholtzzentrum fuer Schwerionenforschung GmbH  *
+ * Copyright (C) 2017-2026 GSI Helmholtzzentrum fuer Schwerionenforschung GmbH  *
  *                                                                              *
  *              This software is distributed under the terms of the             *
  *              GNU Lesser General Public Licence (LGPL) version 3,             *
@@ -7,29 +7,22 @@
  ********************************************************************************/
 
 #include <fairmq/tools/Process.h>
+#include <fairmq/tools/Spawn.h>
 #include <fairmq/tools/Strings.h>
 
 #include <boost/asio.hpp>
-#ifdef FAIRMQ_BOOST_PROCESS_V1_HEADER
-#include <boost/process/v1.hpp>
-#else
-#include <boost/process.hpp>
-#endif
 #include <chrono>
 #include <csignal>   // kill, signals
 #include <iostream>
 #include <mutex>
 #include <sstream>
 #include <stdexcept>
+#include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 using namespace std;
-#ifdef FAIRMQ_BOOST_PROCESS_V1_HEADER
-namespace bp = boost::process::v1;
-#else
-namespace bp = boost::process;
-#endif
 namespace ba = boost::asio;
 namespace bs = boost::system;
 
@@ -61,6 +54,46 @@ class LinePrinter
     const string fPrefix;
 };
 
+namespace
+{
+
+/// Split a command line into arguments at spaces. Double quotes group spaces
+/// into one argument and are removed, \" is a literal double quote. There is
+/// no other shell syntax.
+vector<string> SplitCommandLine(const string& cmd)
+{
+    vector<string> args;
+    string arg;
+    bool inArg = false;
+    bool quoted = false;
+    for (size_t i = 0; i < cmd.size(); ++i) {
+        char const c = cmd[i];
+        if (c == '\\' && i + 1 < cmd.size() && cmd[i + 1] == '"') {
+            arg += '"';
+            inArg = true;
+            ++i;
+        } else if (c == '"') {
+            quoted = !quoted;
+            inArg = true;
+        } else if (c == ' ' && !quoted) {
+            if (inArg) {
+                args.push_back(std::move(arg));
+                arg.clear();
+                inArg = false;
+            }
+        } else {
+            arg += c;
+            inArg = true;
+        }
+    }
+    if (inArg) {
+        args.push_back(std::move(arg));
+    }
+    return args;
+}
+
+} // namespace
+
 namespace fair::mq::tools
 {
 
@@ -86,13 +119,10 @@ execute_result execute(const string& cmd,
 
     // containers for std_in
     ba::const_buffer inputBuffer(ba::buffer(input));
-    bp::async_pipe inputPipe(ioc);
     // containers for std_out
     ba::streambuf outputBuffer;
-    bp::async_pipe outputPipe(ioc);
     // containers for std_err
     ba::streambuf errorBuffer;
-    bp::async_pipe errorPipe(ioc);
 
     const string delimiter = "\n";
     ba::steady_timer inputTimer(ioc);
@@ -101,8 +131,18 @@ execute_result execute(const string& cmd,
     signalTimer.expires_after(std::chrono::milliseconds(2000)); // NOLINT
 
     // child process
-    bp::child c(cmd, bp::std_out > outputPipe, bp::std_err > errorPipe, bp::std_in < inputPipe);
-    int pid = c.id();
+    Pipe stdinPipe = MakePipe();
+    Pipe stdoutPipe = MakePipe();
+    Pipe stderrPipe = MakePipe();
+    pid_t const pid = Spawn(SplitCommandLine(cmd), {stdinPipe.read.Get(), stdoutPipe.write.Get(), stderrPipe.write.Get()});
+    // Close the ends of the child in this process: then the output pipes get
+    // EOF when the child exits
+    stdinPipe.read.Close();
+    stdoutPipe.write.Close();
+    stderrPipe.write.Close();
+    ba::posix::stream_descriptor inputPipe(ioc, stdinPipe.write.Release());
+    ba::posix::stream_descriptor outputPipe(ioc, stdoutPipe.read.Release());
+    ba::posix::stream_descriptor errorPipe(ioc, stderrPipe.read.Release());
     p.Print(ToString("fair::mq::tools::execute: pid: ", pid));
 
     // kill the child when the deadline expires; cancel the deadline when both
@@ -190,9 +230,8 @@ execute_result execute(const string& cmd,
     ba::async_read_until(errorPipe, errorBuffer, delimiter, onStdErr);
 
     ioc.run();
-    c.wait();
 
-    result.exit_code = c.exit_code();
+    result.exit_code = Wait(pid);
 
     p.Print(ToString("fair::mq::tools::execute: exit code: ", result.exit_code));
     result.console_out = out.str();
