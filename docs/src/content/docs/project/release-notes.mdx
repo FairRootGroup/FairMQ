@@ -42,6 +42,7 @@ These changes are on the branch `dev` after v1.11.0. They are not in a release y
 - **Fixed**: shmem: with Boost 1.91 and later, each file that includes `fairmq/shmem/Common.h` no longer gets the compiler note `This header is deprecated` for `boost/interprocess/containers/*.hpp`. The header includes `boost/container/*.hpp`. The container types are the same types as before, thus the structures in shared memory do not change.
 - **Tests**: many new tests for the state machine, the device, the channels, the properties, the tools and the shmem monitor. Many tests run once for each transport, and the test name ends with the transport. Multi-process tests use one test harness. See [Contributing](/project/contributing/#select-tests) and [Add a test](/project/contributing/#add-a-test).
 - **CI**: the tests run in parallel. The job `asan+lsan+ubsan` builds with `FAIRMQ_DEBUG_MODE=ON`.
+- **CI**: the Spack environments `latest` and `tsan` use Boost 1.92. The job `build` fails when the build includes a deprecated Boost header.
 - **Docs**: this documentation site is new.
 - <Badge text="Breaking" variant="danger" /> **Build**: the CMake option `BUILD_DOCS` and the package component `docs` are removed. `find_package(FairMQ COMPONENTS docs)` fails.
 - **Build**: the bundled GoogleTest is updated to commit `a8380b0`.

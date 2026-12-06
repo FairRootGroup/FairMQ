@@ -43,15 +43,25 @@ jobs:
           max-size: 500M
 
       - name: Configure and Build
-        uses: threeal/cmake-action@725d1314ccf9ea922805d7e3f9d9bcbca892b406 # v2.1.0
-        with:
-          generator: Ninja
-          options: |
-            CMAKE_BUILD_TYPE=RelWithDebInfo
-            CMAKE_INSTALL_PREFIX=${{ github.workspace }}/install
-            BUILD_TESTING=ON
-            CMAKE_C_COMPILER_LAUNCHER=ccache
-            CMAKE_CXX_COMPILER_LAUNCHER=ccache
+        run: |
+          set -o pipefail
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/install \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build 2>&1 | tee build.log
+
+      - name: Check for deprecated Boost headers
+        run: |
+          # BOOST_HEADER_DEPRECATED is a #pragma message: GCC prints a note,
+          # and -Werror does not stop the build. ccache replays the note on a
+          # cache hit, thus the log has it for each file.
+          if grep -F "This header is deprecated" build.log; then
+            echo "::error::The build includes deprecated Boost headers"
+            exit 1
+          fi
 
       - name: Test
         run: |
