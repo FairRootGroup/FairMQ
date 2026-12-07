@@ -1,0 +1,26 @@
+---
+title: 'Test matrix'
+description: 'The versions of the compilers and dependencies that the CI tests, and the distribution releases that set the minimum versions.'
+sidebar:
+  order: 2
+---
+
+import TestMatrix from '../../../components/TestMatrix.astro';
+
+The CI tests the minimum version and the newest version of each dependency. The minimum version is the oldest version that a supported distribution release ships.
+
+## Tested versions
+
+<TestMatrix view="versions" />
+
+## CI jobs
+
+The workflow [`CI`](https://github.com/FairRootGroup/FairMQ/blob/dev/.github/workflows/ci.yml) runs these jobs for each pull request and each push to `dev` and `master`.
+
+<TestMatrix view="jobs" />
+
+## Supported distribution releases
+
+A distribution release is supported while it has standard support or free extended support (Debian LTS, EL maintenance support). Paid extended support (Ubuntu Pro) does not count. A new FairMQ minor release can raise the minimum versions to the oldest versions of the supported releases. The release notes list each raise as a breaking change.
+
+<TestMatrix view="releases" />

@@ -1,0 +1,355 @@
+---
+// The facts of the page Test matrix: what the CI tests, and which distribution
+// releases set the minimum versions. The data is in src/data/test-matrix.mjs; the
+// minimum versions are read from the CMake files at build time.
+//
+//   <TestMatrix view="versions" />   each dependency with its tested versions
+//   <TestMatrix view="jobs" />       the CI jobs and the versions that they use
+//   <TestMatrix view="releases" />   the distribution releases with support
+import { paths } from 'virtual:fairmq/data';
+import { minimums, atMinimum, belowMinimum } from '../../scripts/minimums.mjs';
+import { checked, columns, groups, deps, releases, releasesNote } from '../data/test-matrix.mjs';
+
+interface Props {
+  view: 'versions' | 'jobs' | 'releases';
+}
+const { view } = Astro.props;
+const min: Record<string, string> = minimums(paths.repoRoot);
+const jobs = groups.flatMap((g: any) => g.jobs);
+
+const num = (v: string) => v.replace(/^Apple /, '').split('.').map(Number);
+const cmp = (a: string, b: string) => {
+  const [x, y] = [num(a), num(b)];
+  if (a.startsWith('Apple') !== b.startsWith('Apple')) return a.startsWith('Apple') ? 1 : -1;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+  return 0;
+};
+const versions = deps.map((d: any) => {
+  const by = new Map<string, string[]>();
+  for (const j of jobs) {
+    const v = d.pick(j);
+    if (v) by.set(v, [...(by.get(v) ?? []), j.name]);
+  }
+  const list = [...by.keys()].sort(cmp).map((v) => ({ v, jobs: by.get(v)!, min: d.dep && atMinimum(v, min[d.dep]) }));
+  return { ...d, min: d.dep ? min[d.dep] : undefined, list };
+});
+
+const depOf = (key: string) => columns.find((c: any) => c.key === key)?.dep;
+const minCell = (dep: string | undefined, v: string) => (dep && atMinimum(v, min[dep]) ? 'is-min' : '');
+const compilerDep = (c: string[]) => (c[0] === 'GCC' ? 'gcc' : c[0] === 'LLVM' ? 'llvm' : undefined);
+const relCell = (dep: string, value: string | string[]) => {
+  const [v, hint] = Array.isArray(value) ? value : [value];
+  const cls = belowMinimum(v, min[dep]) ? 'is-below' : atMinimum(v, min[dep]) ? 'is-min' : '';
+  return { v, hint, cls };
+};
+---
+
+{
+  view === 'versions' && (
+    <div class="fmq-tm not-content">
+      <p class="tm-legend">
+        <span class="chip is-min">min</span> the minimum version that the build declares. Hover a version to see its jobs.
+      </p>
+      <dl class="tm-versions">
+        {versions.map((d: any) => (
+          <div class="tm-row">
+            <dt>
+              {d.label}
+              {d.sub && <small>{d.sub}</small>}
+            </dt>
+            <dd class="tm-min">{d.min ? `≥ ${d.min}` : '—'}</dd>
+            <dd class="tm-chips">
+              {d.list.map((x: any) => (
+                <span class={`chip ${x.min ? 'is-min' : ''}`} title={x.jobs.join(', ')}>
+                  {x.v}
+                </span>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+{
+  view === 'jobs' && (
+    <div class="fmq-tm not-content">
+      <div class="tm-scroll">
+        <table class="tm-jobs">
+          <thead>
+            <tr>
+              <th scope="col">Job</th>
+              <th scope="col">Runs on</th>
+              {columns.map((c: any) => (
+                <th scope="col">{c.label}</th>
+              ))}
+            </tr>
+          </thead>
+          {groups.map((g: any) => (
+            <tbody>
+              <tr class="tm-group">
+                <th scope="rowgroup" colspan={columns.length + 2}>
+                  {g.title}
+                  <span>{g.source}</span>
+                </th>
+              </tr>
+              {g.jobs.map((j: any) => (
+                <tr>
+                  <th scope="row">
+                    <code>{j.name}</code>
+                    {j.note && <small>{j.note}</small>}
+                  </th>
+                  <td class="tm-platform">
+                    {j.platform}
+                    {j.arch && <small>{j.arch}</small>}
+                  </td>
+                  <td class={`v ${minCell(compilerDep(j.compiler), j.compiler[1])}`}>
+                    <span class="tm-cname">{j.compiler[0]}</span> {j.compiler[1]}
+                  </td>
+                  {j.what ? (
+                    <td class="tm-what" colspan={columns.length - 1}>
+                      {j.what}
+                    </td>
+                  ) : (
+                    columns.slice(1).map((c: any) => <td class={`v ${minCell(depOf(c.key), j[c.key])}`}>{j[c.key]}</td>)
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      <p class="tm-foot">
+        Versions of the CI run on {checked}. A highlighted version is at the minimum. The jobs with Spack and Homebrew get the newest versions on each run.
+      </p>
+    </div>
+  )
+}
+
+{
+  view === 'releases' && (
+    <div class="fmq-tm not-content">
+      <div class="tm-scroll">
+        <table class="tm-rel">
+          <thead>
+            <tr>
+              <th scope="col">Release</th>
+              <th scope="col">Support until</th>
+              <th scope="col">Compiler</th>
+              <th scope="col">Boost</th>
+              <th scope="col">CMake</th>
+              <th scope="col">ZeroMQ</th>
+              <th scope="col">Tested by</th>
+            </tr>
+          </thead>
+          <tbody>
+            {releases.map((r: any) => (
+              <tr>
+                <th scope="row">{r.name}</th>
+                <td class="v">
+                  {r.until}
+                  <small>{r.kind === 'about' ? 'about' : r.kind}</small>
+                </td>
+                {(['gcc', 'boost', 'cmake', 'zeromq'] as const).map((k) => {
+                  const c = Array.isArray(r[k]) && r[k].length === 1 ? { v: r[k][0], cls: '', hint: undefined } : relCell(k, r[k]);
+                  return (
+                    <td class={`v ${c.cls}`}>
+                      <span class="val">
+                        {k === 'gcc' && !(Array.isArray(r[k]) && r[k].length === 1) && <span class="tm-cname">GCC </span>}
+                        {c.v}
+                      </span>
+                      {c.hint && <small>{c.hint}</small>}
+                    </td>
+                  );
+                })}
+                <td class="tm-ci">{r.ci.length ? r.ci.map((n: string) => <code>{n}</code>) : <span class="tm-none">—</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="tm-foot">{releasesNote}</p>
+    </div>
+  )
+}
+
+<style>
+  /* The tables need more width than the text column. */
+  :global(:root:has(.fmq-tm)) {
+    --sl-content-width: 60rem;
+  }
+  .fmq-tm {
+    margin-block: 1.25rem 1.75rem;
+  }
+  .tm-legend,
+  .tm-foot {
+    margin: 0.6rem 0 0;
+    font-size: 0.8125rem;
+    color: var(--fmq-ink-3);
+    line-height: 1.5;
+  }
+  .tm-legend {
+    margin: 0 0 0.75rem;
+  }
+
+  /* Versions */
+  .tm-versions {
+    margin: 0;
+    border-top: 1px solid var(--fmq-rule-strong);
+  }
+  .tm-row {
+    display: grid;
+    grid-template-columns: 7.5rem 4.5rem 1fr;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--fmq-rule);
+  }
+  .tm-row dt {
+    font-weight: 600;
+    font-size: 0.9375rem;
+    color: var(--fmq-ink);
+  }
+  .tm-row dt small {
+    display: block;
+    font-weight: 400;
+    font-size: 0.72rem;
+    color: var(--fmq-ink-3);
+  }
+  .tm-row dd {
+    margin: 0;
+  }
+  .tm-min {
+    font: 500 0.8rem var(--fmq-font-mono);
+    color: var(--fmq-ink-2);
+    white-space: nowrap;
+  }
+  .tm-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .chip {
+    font: 500 0.78rem/1 var(--fmq-font-mono);
+    padding: 0.3rem 0.45rem;
+    border: 1px solid var(--fmq-rule-strong);
+    border-radius: 3px;
+    background: var(--fmq-paper-2);
+    color: var(--fmq-ink);
+    white-space: nowrap;
+    cursor: default;
+  }
+  .chip.is-min {
+    background: var(--fmq-saffron-tint);
+    border-color: var(--fmq-bar);
+  }
+  .tm-legend .chip {
+    margin-inline-end: 0.25rem;
+  }
+
+  /* Tables */
+  .tm-scroll {
+    overflow-x: auto;
+    border-top: 1px solid var(--fmq-rule-strong);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  .tm-jobs {
+    min-width: 44rem;
+  }
+  .tm-rel {
+    min-width: 40rem;
+  }
+  thead th {
+    text-align: start;
+    font: 600 0.68rem/1.2 var(--fmq-font-body);
+    font-stretch: 88%;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fmq-ink-3);
+    padding: 0.5rem 0.5rem;
+    border-bottom: 1px solid var(--fmq-rule-strong);
+    white-space: nowrap;
+  }
+  td,
+  tbody th {
+    padding: 0.4rem 0.5rem;
+    border-bottom: 1px solid var(--fmq-rule);
+    vertical-align: top;
+    text-align: start;
+    line-height: 1.35;
+  }
+  tbody th[scope='row'] {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  tbody th code {
+    font: 500 0.78rem var(--fmq-font-mono);
+    color: var(--fmq-ink);
+  }
+  small {
+    display: block;
+    font: 400 0.72rem/1.3 var(--fmq-font-body);
+    color: var(--fmq-ink-3);
+    white-space: nowrap;
+  }
+  .tm-group th {
+    padding-top: 0.9rem;
+    font: 600 0.8125rem var(--fmq-font-body);
+    color: var(--fmq-ink);
+    border-bottom: 1px solid var(--fmq-rule-strong);
+  }
+  .tm-group th span {
+    margin-inline-start: 0.5rem;
+    font-weight: 400;
+    color: var(--fmq-ink-3);
+  }
+  .v {
+    font: 500 0.8rem var(--fmq-font-mono);
+    color: var(--fmq-ink);
+    white-space: nowrap;
+  }
+  .tm-cname {
+    font-family: var(--fmq-font-body);
+    font-weight: 400;
+    color: var(--fmq-ink-2);
+  }
+  .is-min {
+    background: var(--fmq-saffron-tint);
+    box-shadow: inset 2px 0 0 var(--fmq-bar);
+  }
+  .is-below .val {
+    color: var(--fmq-ink-3);
+    text-decoration: line-through;
+    text-decoration-color: var(--fmq-ruby);
+  }
+  .tm-platform {
+    white-space: nowrap;
+  }
+  .tm-what {
+    color: var(--fmq-ink-2);
+    font-size: 0.8125rem;
+  }
+  .tm-ci code {
+    display: block;
+    font: 500 0.75rem var(--fmq-font-mono);
+    color: var(--fmq-ink-2);
+    white-space: nowrap;
+  }
+  .tm-none {
+    color: var(--fmq-ink-3);
+  }
+
+  @media (max-width: 40rem) {
+    .tm-row {
+      grid-template-columns: 6rem 1fr;
+    }
+    .tm-chips {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

@@ -35,6 +35,7 @@ builds run Doxygen again only when a file in `fairmq/` is newer than the XML.
 | `src/pages/404.astro` | The 404 page. It sends the URLs of the old Doxygen site to the new pages. |
 | `src/components/` | Components for the pages: `Snippet`, the diagrams, the option tables |
 | `src/data/option-texts.mjs` | The descriptions of the command-line options. Names, types and defaults come from the code. |
+| `src/data/test-matrix.mjs` | The versions of the CI jobs and of the distribution releases for the page Test matrix. Update it when the CI jobs change. The minimum versions come from the CMake files. |
 | `scripts/` | The data for the generated pages, and the checks |
 
 ## Write a page
