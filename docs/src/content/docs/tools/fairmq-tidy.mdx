@@ -224,7 +224,7 @@ cmake -S FairMQ -B build -DBUILD_TIDY_TOOL=ON -DLLVM_DIR=/usr/lib/llvm-18/lib/cm
 
 With `BUILD_TIDY_TOOL=ON`, the installation also contains:
 
-- `bin/fairmq-tidy`, exported as the imported target `FairMQ::fairmq-tidy`. CMake installs the exported targets only with `BUILD_FAIRMQ=ON` (the default).
+- `bin/fairmq-tidy`, exported as the imported target `FairMQ::fairmq-tidy`, also with `BUILD_FAIRMQ=OFF`.
 - `lib/libfairmq-tidy-checks.so`, the [clang-tidy plugin](#clang-tidy-plugin).
 - `bin/fairmq-clangd`, if you also set `BUILD_TIDY_CLANGD=ON`. See [Editor integration](#editor-integration).
 - `share/fairmq/cmake/FairMQTidy.cmake`, the CMake module with [`fairmq_target_tidy()`](#the-cmake-function-fairmq_target_tidy).
