@@ -164,7 +164,7 @@ session. The monitor removes the memory if all devices stop without cleanup.
    exists, a monitor runs, and the transport continues.
 2. Otherwise it looks for `fairmq-shmmonitor` in the directory `$FAIRMQ_PATH`, then in `$PATH`.
 3. It starts the monitor with this command
-   ([Manager.cxx](/source/fairmq/shmem/Manager.cxx/#L26-L53)):
+   ([Manager.cxx](/source/fairmq/shmem/Manager.cxx/#L23-L62)):
 
    ```sh
    fairmq-shmmonitor -x -m --shmid <shmId> -d -t 2000

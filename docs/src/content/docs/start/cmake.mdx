@@ -260,7 +260,7 @@ The installation exists only after the build step. `find_package()` runs at conf
 - **`The link interface of target "FairMQ::FairMQ" contains: … but the target was not found.`** Your project did not find the dependencies of FairMQ. The message names a target of a dependency, for example `FairLogger::FairLogger`. Add the loop over `FairMQ_PACKAGE_DEPENDENCIES` after `find_package(FairMQ)`.
 - **CMake does not find a dependency in the loop.** Add the installation prefix of the dependency to `CMAKE_PREFIX_PATH`.
 - **`include could not find requested file:` with the path of `FairMQTargets.cmake`.** `FairMQ_DIR` or `CMAKE_PREFIX_PATH` points to a build directory of FairMQ. Give the installation prefix. See [The build tree](#the-build-tree).
-- **`include could not find requested file: GitHelper`.** Your project adds FairMQ with `add_subdirectory()` or `FetchContent`. FairMQ must be a top-level project. See [Other ways to add FairMQ](#other-ways-to-add-fairmq).
+- **`include could not find requested file: GitHelper`.** Your project adds FairMQ v1.11.0 or older with `add_subdirectory()` or `FetchContent`. These versions must be a top-level project. See [Other ways to add FairMQ](#other-ways-to-add-fairmq).
 - **`CMAKE_EXPORT_COMPILE_COMMANDS is not enabled. Skipping.`** Set `CMAKE_EXPORT_COMPILE_COMMANDS` to `ON` before you call `fairmq_target_tidy()`.
 
 ## Related pages

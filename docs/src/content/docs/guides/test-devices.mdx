@@ -170,7 +170,7 @@ endforeach()
 
 - `FAIRMQ_PATH` has two uses. The script finds the two tools there, and the shmem transport looks
   there first for `fairmq-shmmonitor`, then in `PATH`
-  ([Manager.cxx](/source/fairmq/shmem/Manager.cxx/#L26-L53)).
+  ([Manager.cxx](/source/fairmq/shmem/Manager.cxx/#L23-L62)).
 - `$<TARGET_FILE_DIR:my-sampler>` gives the directory of your devices. The script expects all three
   devices in this directory.
 - `TIMEOUT 30` is the timeout of the example tests. Give your test enough time for a slow machine,

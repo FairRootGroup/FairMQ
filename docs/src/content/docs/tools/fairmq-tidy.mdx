@@ -307,6 +307,10 @@ To use the module in your project, find FairMQ with the component and include th
 
 ```cmake
 find_package(FairMQ REQUIRED COMPONENTS tidy_tool)
+# FairMQConfig.cmake does not find the dependencies of FairMQ. Find them here.
+foreach(dep IN LISTS FairMQ_PACKAGE_DEPENDENCIES)
+  find_package(${dep} ${FairMQ_${dep}_VERSION} REQUIRED COMPONENTS ${FairMQ_${dep}_COMPONENTS})
+endforeach()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FairMQTidy)
 
