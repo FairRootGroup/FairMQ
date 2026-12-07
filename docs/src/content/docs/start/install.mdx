@@ -74,7 +74,7 @@ The bundled copies are git submodules in the folder `extern/` of the repository.
    git clone https://github.com/FairRootGroup/FairMQ fairmq_source
    ```
 
-   For a release, add the tag, for example `git clone -b v1.11.0 …`. Do not make a shallow clone: CMake needs the tags.
+   For a release, add the tag, for example `git clone -b v1.12.0 …`. Do not make a shallow clone: CMake needs the tags.
 
 2. Install the dependencies. To install them with Spack, use the file `spack.yaml` of the repository:
 
@@ -181,7 +181,7 @@ ctest --test-dir fairmq_build --output-on-failure -R '^Example\.1-1\.'
    ```
 
    ```txt
-   #define FAIRMQ_GIT_VERSION "1.11.0"
+   #define FAIRMQ_GIT_VERSION "1.12.0"
    ```
 
 </Steps>
@@ -211,7 +211,7 @@ The installation directory contains these files:
   - lib/ or `lib64/` on some systems
     - libfairmq.so
     - cmake/
-      - FairMQ-1.11.0/ the CMake package
+      - FairMQ-1.12.0/ the CMake package
   - share/
     - fairmq/
       - cmake/ `FindZeroMQ.cmake`, and `FairMQTidy.cmake` with `BUILD_TIDY_TOOL=ON`
@@ -220,7 +220,7 @@ The installation directory contains these files:
 
 ## Problems that can occur
 
-- **The version is `0.0.0.0`.** CMake reads the version from `git describe --tags`. A source tree without the git history or without the tags gets the version `0.0.0.0`, and `find_package(FairMQ 1.11)` does not accept it. Build from a full git clone. [Other ways to add FairMQ](/start/cmake/#other-ways-to-add-fairmq) tells what fails with a release archive or `FetchContent`.
+- **The version is `0.0.0.0`.** CMake reads the version from `git describe --tags`. A source tree without the git history or without the tags gets the version `0.0.0.0`, and `find_package(FairMQ 1.12)` does not accept it. Build from a full git clone. [Other ways to add FairMQ](/start/cmake/#other-ways-to-add-fairmq) tells what fails with a release archive or `FetchContent`.
 - **CMake does not find ZeroMQ.** Install the shared library `libzmq.so` and the header `zmq.h`. Give their prefix with `-DZEROMQ_ROOT=<prefix>`.
 - **CMake cannot get a bundled copy.** CMake runs `git submodule update --init`, which needs network access. Clone with `--recurse-submodules` to get all submodules at once.
 - **Shared memory tests fail.** Some tests lock shared memory in RAM with `mlock()`, for example `Region.PreallocateInsideSession.shmem`. If the limit for locked memory is too low, these tests fail. Show the limit with `ulimit -l`. The CI of FairMQ sets the limit to `unlimited` before it runs the tests.

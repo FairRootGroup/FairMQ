@@ -92,7 +92,7 @@ Write this code into `CMakeLists.txt`:
 cmake_minimum_required(VERSION 3.15)
 project(FirstDevice LANGUAGES CXX)
 
-find_package(FairMQ 1.11 REQUIRED)
+find_package(FairMQ 1.12 REQUIRED)
 # FairMQConfig.cmake does not find the dependencies of FairMQ. Find them here.
 foreach(dep IN LISTS FairMQ_PACKAGE_DEPENDENCIES)
   find_package(${dep} ${FairMQ_${dep}_VERSION} REQUIRED COMPONENTS ${FairMQ_${dep}_COMPONENTS})
