@@ -111,6 +111,13 @@ int Wait(pid_t pid);
 /// @throws std::system_error
 bool TryWait(pid_t pid, int& exitCode);
 
+/// Start a program as Spawn() does, and collect the child in a detached thread
+/// when it exits. Use it for a child that this process does not wait for:
+/// else the child stays a zombie until this process exits.
+/// @return The process id of the child
+/// @throws as Spawn()
+pid_t SpawnDetached(const std::vector<std::string>& args, StdIO stdio = {});
+
 /// A child process that the object owns. If the owner did not collect the
 /// child with Wait() or TryWait(), the destructor kills the child with SIGKILL
 /// and collects it. Thus an exception does not leave a running child or a

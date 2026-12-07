@@ -16,6 +16,7 @@
 #include <sys/stat.h>    // stat
 #include <sys/wait.h>    // waitpid
 #include <system_error>
+#include <thread>
 #include <unistd.h>      // pipe, close, access
 
 extern char** environ;
@@ -237,6 +238,18 @@ bool TryWait(pid_t pid, int& exitCode)
     }
     exitCode = ExitCode(status);
     return true;
+}
+
+pid_t SpawnDetached(const std::vector<std::string>& args, StdIO stdio)
+{
+    pid_t const pid = Spawn(args, stdio);
+    std::thread([pid] {
+        try {
+            Wait(pid);
+        } catch (...) {   // NOLINT(bugprone-empty-catch): nobody to report to
+        }
+    }).detach();
+    return pid;
 }
 
 Child::~Child()
