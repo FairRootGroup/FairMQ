@@ -15,11 +15,11 @@ The CI of FairMQ builds and tests FairMQ on Linux (Ubuntu 24.04) with GCC 12, 13
 
 | Dependency | Minimum version | Notes |
 | --- | --- | --- |
-| C++ compiler | C++17 | |
+| C++ compiler | C++17, GCC 11 | The configure step stops with an older GCC. |
 | [CMake](https://cmake.org/) | 3.25 | |
-| [Boost](https://www.boost.org/) | 1.66 | With the libraries `container`, `program_options`, `filesystem`, `date_time` and `regex`. |
-| [FairLogger](https://github.com/FairRootGroup/FairLogger) | 1.6.0 | |
-| [ZeroMQ](https://zeromq.org/) (`libzmq`) | 4.1.4 | The shared library `libzmq.so` and its headers. |
+| [Boost](https://www.boost.org/) | 1.74 | With the libraries `container`, `program_options`, `filesystem`, `date_time` and `regex`. |
+| [FairLogger](https://github.com/FairRootGroup/FairLogger) | 2.2.0 | |
+| [ZeroMQ](https://zeromq.org/) (`libzmq`) | 4.3.4 | The shared library `libzmq.so` and its headers. |
 | [FairCMakeModules](https://github.com/FairRootGroup/FairCMakeModules) | 0.2 | If CMake does not find it, the build uses a bundled copy. |
 | [PicoSHA2](https://github.com/okdshin/PicoSHA2) | — | The build always uses a bundled copy. |
 | [GoogleTest](https://github.com/google/googletest) | — | Only for the tests. The build uses a bundled copy by default. |
