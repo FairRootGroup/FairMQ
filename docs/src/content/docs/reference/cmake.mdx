@@ -79,20 +79,20 @@ To find a package in a location that is not standard, add its prefix to `CMAKE_P
 
 ## Version
 
-[`cmake/GitHelper.cmake`](https://github.com/FairRootGroup/FairMQ/blob/dev/cmake/GitHelper.cmake) reads the version from Git with `git describe --tags --dirty --match "v*"`. For example, the tag description `v1.11.0-47-ge366c401` gives the Git version `1.11.0-47-ge366c401` and the project version `1.11.0`.
+[`cmake/GitHelper.cmake`](https://github.com/FairRootGroup/FairMQ/blob/dev/cmake/GitHelper.cmake) reads the version from Git with `git describe --tags --dirty --match "v*"`. For example, the tag description `v1.12.0-4-g1a2b3c4` gives the Git version `1.12.0-4-g1a2b3c4` and the project version `1.12.0`.
 
 :::caution[Build from a Git checkout with the tags]
-Without `.git`, or without the tags, the version is `0.0.0.0`. The library, the package directory and the package version then use `0.0.0.0`, and a request such as `find_package(FairMQ 1.11)` does not find the package.
+Without `.git`, or without the tags, the version is `0.0.0.0`. The library, the package directory and the package version then use `0.0.0.0`, and a request such as `find_package(FairMQ 1.12)` does not find the package.
 :::
 
 The configure step writes the header `fairmq/Version.h` from `fairmq/Version.h.in`. The install step copies it to `include/fairmq/`.
 
-| Macro | Value for v1.11.0 |
+| Macro | Value for v1.12.0 |
 | --- | --- |
-| `FAIRMQ_VERSION` | `"1.11.0"` |
-| `FAIRMQ_VERSION_MAJOR`, `FAIRMQ_VERSION_MINOR`, `FAIRMQ_VERSION_PATCH` | `1`, `11`, `0` |
-| `FAIRMQ_VERSION_DEC` | The expression `(1 * 100000) + (11 * 1000) + (0 * 10)`, that is 111000 |
-| `FAIRMQ_GIT_VERSION` | The Git version, for example `"1.11.0-47-ge366c401"` |
+| `FAIRMQ_VERSION` | `"1.12.0"` |
+| `FAIRMQ_VERSION_MAJOR`, `FAIRMQ_VERSION_MINOR`, `FAIRMQ_VERSION_PATCH` | `1`, `12`, `0` |
+| `FAIRMQ_VERSION_DEC` | The expression `(1 * 100000) + (12 * 1000) + (0 * 10)`, that is 112000 |
+| `FAIRMQ_GIT_VERSION` | The Git version, for example `"1.12.0-4-g1a2b3c4"` |
 | `FAIRMQ_GIT_DATE` | The commit date of the built commit (`git log -1 --format=%cd`) |
 | `FAIRMQ_BUILD_TYPE` | The value of `CMAKE_BUILD_TYPE`, for example `"RelWithDebInfo"` |
 | `FAIRMQ_REPO_URL` | `"https://github.com/FairRootGroup/FairMQ"` |
@@ -180,11 +180,11 @@ The target also has the public definition `BOOST_ERROR_CODE_HEADER_ONLY`.
 The install step writes the CMake package to `lib/cmake/FairMQ-<version>/` in the install prefix. `find_package(FairMQ)` finds it when the prefix is a standard location or is in `CMAKE_PREFIX_PATH`:
 
 ```cmake
-find_package(FairMQ 1.11 REQUIRED COMPONENTS fairmq)
+find_package(FairMQ 1.12 REQUIRED COMPONENTS fairmq)
 message(STATUS "FairMQ ${FairMQ_GIT_VERSION} in ${FairMQ_PREFIX}")
 ```
 
-The file `FairMQConfigVersion.cmake` accepts a request for the same version or an older version (`AnyNewerVersion`). For example, FairMQ 1.11.0 satisfies `find_package(FairMQ 1.9)`. [Use FairMQ in a CMake project](/start/cmake/) shows the full set-up of a project. The build directory has no package: see [The build tree](/start/cmake/#the-build-tree).
+The file `FairMQConfigVersion.cmake` accepts a request for the same version or an older version (`AnyNewerVersion`). For example, FairMQ 1.12.0 satisfies `find_package(FairMQ 1.9)`. [Use FairMQ in a CMake project](/start/cmake/) shows the full set-up of a project. The build directory has no package: see [The build tree](/start/cmake/#the-build-tree).
 
 [`cmake/FairMQConfig.cmake.in`](https://github.com/FairRootGroup/FairMQ/blob/dev/cmake/FairMQConfig.cmake.in) and [`cmake/FairMQPackage.cmake`](https://github.com/FairRootGroup/FairMQ/blob/dev/cmake/FairMQPackage.cmake) make the package.
 
@@ -229,10 +229,10 @@ The package does not search its dependencies. Your project must find Boost, Fair
 
 | Variable | Value |
 | --- | --- |
-| `FairMQ_VERSION` | The version, `MAJOR.MINOR.PATCH`, for example `1.11.0`. |
-| `FairMQ_GIT_VERSION` | The [Git version](#version), for example `1.11.0-47-ge366c401`. |
+| `FairMQ_VERSION` | The version, `MAJOR.MINOR.PATCH`, for example `1.12.0`. |
+| `FairMQ_GIT_VERSION` | The [Git version](#version), for example `1.12.0-4-g1a2b3c4`. |
 | `FairMQ_GIT_DATE` | The commit date of the built commit. |
-| `FairMQ_VERSION_HOTFIX` | Empty for a version with three numbers, for example `1.11.0`. The code sets `0` only if `PROJECT_VERSION_TWEAK` is not defined, but `project()` always defines it. |
+| `FairMQ_VERSION_HOTFIX` | Empty for a version with three numbers, for example `1.12.0`. The code sets `0` only if `PROJECT_VERSION_TWEAK` is not defined, but `project()` always defines it. |
 | `FairMQ_PREFIX` | The install prefix. The package computes it from the location of its config file. |
 | `FairMQ_BINDIR` | `${FairMQ_PREFIX}/bin` |
 | `FairMQ_INCDIR` | `${FairMQ_PREFIX}/include` |
@@ -275,10 +275,10 @@ The install step writes these files in the install prefix. The directory names c
     - tools/
     - …
 - lib/
-  - libfairmq.so.1.11.0 the library
+  - libfairmq.so.1.12.0 the library
   - libfairmq.so a link to the library
   - cmake/
-    - FairMQ-1.11.0/
+    - FairMQ-1.12.0/
       - FairMQConfig.cmake
       - FairMQConfigVersion.cmake
       - FairMQTargets.cmake

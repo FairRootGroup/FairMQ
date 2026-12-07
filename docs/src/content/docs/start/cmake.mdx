@@ -25,7 +25,7 @@ This project builds one device program. Make a folder with two files:
 cmake_minimum_required(VERSION 3.15)
 project(Hello LANGUAGES CXX)
 
-find_package(FairMQ 1.11 REQUIRED)
+find_package(FairMQ 1.12 REQUIRED)
 # FairMQConfig.cmake does not find the dependencies of FairMQ. Find them here.
 foreach(dep IN LISTS FairMQ_PACKAGE_DEPENDENCIES)
   find_package(${dep} ${FairMQ_${dep}_VERSION} REQUIRED COMPONENTS ${FairMQ_${dep}_COMPONENTS})
@@ -73,7 +73,7 @@ The device logs `Hello from hello1`. Then [`ConditionalRun()`](/api/fair/mq/Devi
 ## Find the package
 
 ```cmake
-find_package(FairMQ 1.11 REQUIRED)
+find_package(FairMQ 1.12 REQUIRED)
 ```
 
 The version is a minimum. The package accepts each installed version that is equal to it or newer, also a newer major version. You can also omit the version.
@@ -87,7 +87,7 @@ If FairMQ is not in a system directory, tell CMake where it is. Use one of these
 - `-DCMAKE_PREFIX_PATH=<prefix>` gives the installation prefix. For more prefixes, separate them with `;`.
 - The environment variable `CMAKE_PREFIX_PATH` also gives prefixes. On Linux, separate them with `:`. `spack load fairmq` and an active Spack environment set this variable.
 - `-DFairMQ_ROOT=<prefix>` gives the prefix of FairMQ only.
-- `-DFairMQ_DIR=<prefix>/lib/cmake/FairMQ-1.11.0` gives the folder that contains `FairMQConfig.cmake`.
+- `-DFairMQ_DIR=<prefix>/lib/cmake/FairMQ-1.12.0` gives the folder that contains `FairMQConfig.cmake`.
 - In your `CMakeLists.txt`, add a prefix with `list(PREPEND CMAKE_PREFIX_PATH /path/to/fairmq_install)` before `find_package()`.
 
 ## Find the dependencies of FairMQ
@@ -109,7 +109,7 @@ If your project uses [FairCMakeModules](https://github.com/FairRootGroup/FairCMa
 ```cmake
 find_package(FairCMakeModules 0.2 REQUIRED)
 include(FairFindPackage2)
-find_package2(PRIVATE FairMQ VERSION 1.11 REQUIRED)
+find_package2(PRIVATE FairMQ VERSION 1.12 REQUIRED)
 find_package2_implicit_dependencies()
 ```
 
@@ -142,10 +142,10 @@ After `find_package(FairMQ)`, these variables are set:
 
 | Variable | Value |
 | --- | --- |
-| `FairMQ_VERSION` | The version, for example `1.11.0`. |
-| `FairMQ_GIT_VERSION` | The output of `git describe --tags --dirty --match "v*"` at build time, without the `v`. For example `1.11.0`, or `1.11.0-4-g1a2b3c4` for a commit after the tag. |
+| `FairMQ_VERSION` | The version, for example `1.12.0`. |
+| `FairMQ_GIT_VERSION` | The output of `git describe --tags --dirty --match "v*"` at build time, without the `v`. For example `1.12.0`, or `1.12.0-4-g1a2b3c4` for a commit after the tag. |
 | `FairMQ_GIT_DATE` | The date of the last commit at build time (`git log -1 --format=%cd`). The value is a CMake list: CMake splits the date at the spaces. |
-| `FairMQ_VERSION_HOTFIX` | Empty for a version with three numbers, for example `1.11.0`. |
+| `FairMQ_VERSION_HOTFIX` | Empty for a version with three numbers, for example `1.12.0`. |
 | `FairMQ_PREFIX` | The installation prefix. |
 | `FairMQ_BINDIR` | The folder of the programs, `<prefix>/bin`. |
 | `FairMQ_INCDIR` | The folder of the headers, `<prefix>/include`. |
@@ -179,7 +179,7 @@ The package has these components. A component is present only if the FairMQ buil
 To require a component, give it to `find_package()`:
 
 ```cmake
-find_package(FairMQ 1.11 REQUIRED COMPONENTS tidy_tool)
+find_package(FairMQ 1.12 REQUIRED COMPONENTS tidy_tool)
 ```
 
 If the component is missing, CMake stops. The message says that `FairMQConfig.cmake` set `FairMQ_FOUND` to `FALSE`.
@@ -190,7 +190,7 @@ An installation with the component `tidy_tool` gives the CMake function `fairmq_
 
 ```cmake title="CMakeLists.txt"
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-find_package(FairMQ 1.11 REQUIRED COMPONENTS tidy_tool)
+find_package(FairMQ 1.12 REQUIRED COMPONENTS tidy_tool)
 # ... the loop over FairMQ_PACKAGE_DEPENDENCIES, add_executable(hello hello.cxx) ...
 
 include(FairMQTidy)
@@ -244,7 +244,7 @@ Some things still depend on the Git repository of FairMQ:
 include(ExternalProject)
 ExternalProject_Add(FairMQ
   GIT_REPOSITORY https://github.com/FairRootGroup/FairMQ
-  GIT_TAG v1.11.0
+  GIT_TAG v1.12.0
   CMAKE_ARGS -DCMAKE_INSTALL_PREFIX=${CMAKE_BINARY_DIR}/fairmq_install
 )
 ```
