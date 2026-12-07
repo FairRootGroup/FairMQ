@@ -37,12 +37,12 @@ bool inLoop(Expr const& call, ASTContext& ctx)
             return false;
         } else if (parent.get<WhileStmt>() || parent.get<DoStmt>()) {
             return true;
-        } else if (auto const* s = parent.get<ForStmt>()) {
-            if (stmt != s->getInit()) {
+        } else if (auto const* loop = parent.get<ForStmt>()) {
+            if (stmt != loop->getInit()) {
                 return true;
             }
-        } else if (auto const* s = parent.get<CXXForRangeStmt>()) {
-            if (stmt == s->getBody()) {
+        } else if (auto const* rangeLoop = parent.get<CXXForRangeStmt>()) {
+            if (stmt == rangeLoop->getBody()) {
                 return true;
             }
         }
