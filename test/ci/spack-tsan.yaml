@@ -4,14 +4,14 @@ spack:
     # has ever implicated them. Should that change, instrument them with
     # per-node flags like libzmq below.
     - "fairlogger@2.2.0 ^fmt@:11"
-    - "boost@1.66: +container +program_options +filesystem +date_time +regex"
+    - "boost@1.74: +container +program_options +filesystem +date_time +regex"
     # libzmq (and the libsodium it links) are built with ThreadSanitizer
     # instrumentation so tsan can observe the happens-before edges that
     # libzmq's lock-free queues establish between user and I/O threads.
     # Flags are set per node on purpose: the propagating '==' operator could
     # reach the gcc node (the compiler is a dependency since spack 1.0) and
     # trigger a full compiler rebuild.
-    - "libzmq@4.1.4: cflags='-g -fno-omit-frame-pointer -fsanitize=thread'
+    - "libzmq@4.3.4: cflags='-g -fno-omit-frame-pointer -fsanitize=thread'
        cxxflags='-g -fno-omit-frame-pointer -fsanitize=thread'
        ldflags='-fsanitize=thread'
        ^libsodium cflags='-g -fno-omit-frame-pointer -fsanitize=thread'

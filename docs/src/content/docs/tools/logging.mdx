@@ -14,7 +14,7 @@ macro, the severities that FairMQ uses, and the options that control the console
 
 ## Write a log line
 
-FairMQ needs FairLogger 1.6.0 or newer (`cmake/FairMQDependencies.cmake`). Write a log line with the macro
+FairMQ needs FairLogger 2.2.0 or newer (`cmake/FairMQDependencies.cmake`). Write a log line with the macro
 `LOG(severity)` and the operator `<<`:
 
 <Snippet file="examples/1-1/sampler.cxx" start="bool ConditionalRun()" />
@@ -175,7 +175,7 @@ options and subscribes to no log properties. It must call these functions itself
 A custom sink is a function of your code that gets each log line, for example to send the lines to a log server.
 FairLogger adds and removes sinks with static functions of `fair::Logger`. FairMQ does not call them. FairLogger is
 not part of this repository: these declarations are from `logger/Logger.h` of FairLogger. They are the same in
-FairLogger 1.6.0, the minimum version of FairMQ, and in the current source of
+FairLogger 2.2.0, the minimum version of FairMQ, and in the current source of
 [FairLogger](https://github.com/FairRootGroup/FairLogger):
 
 ```cpp
@@ -193,13 +193,12 @@ static void RemoveCustomSink(const std::string& key);
 - `content` is the text of the line, without the prefix of the verbosity.
 - `metadata` is a `fair::LogMetaData` with the fields `timestamp` (`std::time_t`), `us` (the microseconds of the
   second, `std::chrono::microseconds`), `process_name`, `file`, `line`, `func`, `severity_name` and `severity`
-  (`fair::Severity`). The text fields are `std::string` in FairLogger 1.6.0 and `std::string_view` in the current
-  source. Copy them into a `std::string` if your sink keeps them.
+  (`fair::Severity`). The text fields are `std::string_view`. Copy them into a `std::string` if your sink keeps
+  them.
 - The sink is independent of the console and of the log file. `--severity nolog` and `--log-to-file` do not change
   it.
-- For a key that exists, `AddCustomSink()` of the current FairLogger throws `std::runtime_error`. For a key that does
-  not exist, `RemoveCustomSink()` also throws `std::runtime_error`. FairLogger 1.6.0 prints a message to the standard
-  output instead and changes nothing.
+- For a key that exists, `AddCustomSink()` throws `std::runtime_error`. For a key that does not exist,
+  `RemoveCustomSink()` also throws `std::runtime_error`.
 
 This program adds a sink for the warnings and errors before the runner starts, and removes it after the runner is
 destroyed. `MyDevice` is your device class:

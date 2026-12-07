@@ -12,14 +12,6 @@ include(GTestHelper)
 # FairMQ Testsuites/helpers #
 #############################
 
-if(FairLogger_VERSION VERSION_LESS 1.9.0 AND FairLogger_VERSION VERSION_GREATER_EQUAL 1.7.0)
-  LIST(APPEND definitions FAIR_MIN_SEVERITY=trace)
-endif()
-
-if(definitions)
-  set(definitions DEFINITIONS ${definitions})
-endif()
-
 set(test_environment)
 if(ENABLE_SANITIZER_LEAK)
   get_filename_component(lsan_supps "${CMAKE_CURRENT_SOURCE_DIR}/leak_sanitizer_suppressions.txt" ABSOLUTE)
@@ -54,7 +46,6 @@ add_testhelper(runTestDevice
     helper/devices/TestTransferTimeout.h
 
     LINKS FairMQ
-    ${definitions}
 )
 
 set(RUN_TEST_DEVICE "${PROJECT_BINARY_DIR}/test/testhelper_runTestDevice")
@@ -77,7 +68,6 @@ add_testsuite(Protocols
              ${CMAKE_CURRENT_SOURCE_DIR}/protocols
              ${CMAKE_CURRENT_BINARY_DIR}
     TIMEOUT 20
-    ${definitions}
     ${environment}
 )
 
@@ -106,7 +96,6 @@ add_testsuite(Message
              ${CMAKE_CURRENT_SOURCE_DIR}/message
              ${CMAKE_CURRENT_BINARY_DIR}
     TIMEOUT 20
-    ${definitions}
     ${environment}
 )
 
@@ -121,7 +110,6 @@ add_testsuite(Region
              ${CMAKE_CURRENT_SOURCE_DIR}/region
              ${CMAKE_CURRENT_BINARY_DIR}
     TIMEOUT 20
-    ${definitions}
     ${environment}
 )
 
@@ -147,7 +135,6 @@ add_testsuite(Device
              ${CMAKE_CURRENT_SOURCE_DIR}/device
              ${CMAKE_CURRENT_BINARY_DIR}
     TIMEOUT 20
-    ${definitions}
     ${environment}
 )
 
@@ -301,7 +288,6 @@ add_testsuite(Transport
     INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}
              ${CMAKE_CURRENT_BINARY_DIR}
     TIMEOUT 20
-    ${definitions}
     ${environment}
 )
 
@@ -314,7 +300,6 @@ add_testsuite(Poller
     INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}
              ${CMAKE_CURRENT_BINARY_DIR}
     TIMEOUT 20
-    ${definitions}
     ${environment}
 )
 
@@ -327,7 +312,6 @@ add_testsuite(MemoryResources
     INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}
              ${CMAKE_CURRENT_BINARY_DIR}
     TIMEOUT 20
-    ${definitions}
     ${environment}
 )
 

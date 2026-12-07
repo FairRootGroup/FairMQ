@@ -19,14 +19,14 @@ if(BUILD_FAIRMQ)
 endif()
 
 if(BUILD_FAIRMQ)
-  find_package2(PUBLIC FairLogger REQUIRED VERSION 1.6.0)
-  find_package2(PUBLIC Boost REQUIRED VERSION 1.66
+  find_package2(PUBLIC FairLogger REQUIRED VERSION 2.2.0)
+  find_package2(PUBLIC Boost REQUIRED VERSION 1.74
     COMPONENTS container program_options filesystem date_time regex
   )
 endif()
 
 if(BUILD_FAIRMQ)
-  find_package2(PRIVATE ZeroMQ REQUIRED VERSION 4.1.4)
+  find_package2(PRIVATE ZeroMQ REQUIRED VERSION 4.3.4)
   # Header-only, always bundled
   fairmq_init_submodule(extern/PicoSHA2)
   set(PicoSHA2_ROOT ${PROJECT_SOURCE_DIR}/extern/PicoSHA2)
