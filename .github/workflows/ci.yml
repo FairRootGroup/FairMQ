@@ -196,6 +196,64 @@ jobs:
       - name: Check installation with a downstream project
         run: test/consumer/check-install.sh build
 
+  distro-container:
+    if: github.repository == 'FairRootGroup/FairMQ'
+    # Distributions without a GitHub runner image, in a container: the
+    # default compiler and the packages of the distribution, as users get them.
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    container:
+      image: ${{ matrix.image }}
+      # The shmem tests need more than the 64 MB /dev/shm of Docker, and they
+      # lock memory with mlock()
+      options: --shm-size=4g --ulimit memlock=-1:-1
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # EL 9 (AlmaLinux, Rocky, RHEL; lxplus): GCC 11.5, Boost 1.75,
+          # CMake 3.31, ZeroMQ 4.3.4 and fmt 8.1 from EPEL
+          - name: almalinux-9-gcc-11
+            image: almalinux:9
+          # Debian 12: GCC 12.2, Boost 1.74, CMake 3.25.1, ZeroMQ 4.3.4, fmt 9.1
+          - name: debian-12-gcc-12
+            image: debian:12
+
+    steps:
+      # actions/checkout needs git in the container for the history, the tags
+      # and the submodules
+      - name: Install git
+        run: |
+          if command -v dnf >/dev/null; then dnf install -y git
+          else apt-get update && apt-get install -y --no-install-recommends ca-certificates git
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-tags: true
+          fetch-depth: 0
+
+      - name: Install dependencies
+        uses: ./.github/actions/setup-distro-deps
+
+      - name: Configure and Build
+        run: |
+          cmake --version
+          c++ --version
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DBUILD_TESTING=ON
+          cmake --build build
+
+      - name: Test
+        run: |
+          ulimit -l
+          ctest --test-dir build --output-on-failure --no-tests=error --parallel 4
+
+      - name: Check installation with a downstream project
+        run: test/consumer/check-install.sh build
+
   sanitizers:
     if: github.repository == 'FairRootGroup/FairMQ'
     name: ${{ matrix.sanitizer.name }}

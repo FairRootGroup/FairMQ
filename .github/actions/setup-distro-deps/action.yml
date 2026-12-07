@@ -1,15 +1,15 @@
 name: Install dependencies from the distribution
 description: >
-  Install the dependencies of FairMQ from the Ubuntu archive (apt) or from
-  Homebrew (macOS), and build FairLogger from source. No Spack: these jobs
-  test the versions that the distributions ship.
+  Install the dependencies of FairMQ from the distribution (apt on Debian and
+  Ubuntu, dnf with EPEL on EL, Homebrew on macOS), and build FairLogger from
+  source. No Spack: these jobs test the versions that the distributions ship.
 
 inputs:
   fairlogger:
     description: 'FairLogger git tag'
     default: 'v2.3.2'
   packages:
-    description: 'More apt packages, for example a compiler'
+    description: 'More packages of the package manager, for example a compiler'
     default: ''
 
 runs:
@@ -19,12 +19,30 @@ runs:
       if: runner.os == 'Linux'
       shell: bash
       run: |
+        command -v apt-get >/dev/null || exit 0
         echo "::group::Install packages (apt)"
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends \
+        # A container job runs as root without sudo
+        SUDO=$(command -v sudo || true)
+        $SUDO apt-get update
+        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+          ca-certificates git g++ make cmake ninja-build \
           libboost-dev libboost-container-dev libboost-program-options-dev \
           libboost-filesystem-dev libboost-date-time-dev libboost-regex-dev \
-          libzmq3-dev libfmt-dev ninja-build ${{ inputs.packages }}
+          libzmq3-dev libfmt-dev procps ${{ inputs.packages }}
+        echo "::endgroup::"
+
+    - name: Install packages (dnf)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        command -v dnf >/dev/null || exit 0
+        echo "::group::Install packages (dnf)"
+        # ZeroMQ and fmt are in EPEL, ninja in CRB (EL 9 and later) or
+        # PowerTools (EL 8)
+        dnf install -y epel-release dnf-plugins-core
+        dnf config-manager --set-enabled crb 2>/dev/null || dnf config-manager --set-enabled powertools
+        dnf install -y git gcc-c++ cmake ninja-build boost-devel zeromq-devel fmt-devel \
+          diffutils findutils procps-ng ${{ inputs.packages }}
         echo "::endgroup::"
 
     - name: Install packages (Homebrew)
