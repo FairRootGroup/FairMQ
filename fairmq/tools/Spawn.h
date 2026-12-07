@@ -111,6 +111,33 @@ int Wait(pid_t pid);
 /// @throws std::system_error
 bool TryWait(pid_t pid, int& exitCode);
 
+/// A child process that the object owns. If the owner did not collect the
+/// child with Wait() or TryWait(), the destructor kills the child with SIGKILL
+/// and collects it. Thus an exception does not leave a running child or a
+/// zombie.
+class Child
+{
+  public:
+    explicit Child(pid_t pid)
+        : fPid(pid)
+    {}
+    Child(const Child&) = delete;
+    Child& operator=(const Child&) = delete;
+    Child(Child&&) = delete;
+    Child& operator=(Child&&) = delete;
+    ~Child();
+
+    pid_t Pid() const { return fPid; }
+    /// As tools::Wait()
+    int Wait();
+    /// As tools::TryWait()
+    bool TryWait(int& exitCode);
+
+  private:
+    pid_t fPid;
+    bool fCollected = false;
+};
+
 } // namespace fair::mq::tools
 
 #endif /* FAIR_MQ_TOOLS_SPAWN_H */

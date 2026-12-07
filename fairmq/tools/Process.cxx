@@ -134,15 +134,23 @@ execute_result execute(const string& cmd,
     Pipe stdinPipe = MakePipe();
     Pipe stdoutPipe = MakePipe();
     Pipe stderrPipe = MakePipe();
-    pid_t const pid = Spawn(SplitCommandLine(cmd), {stdinPipe.read.Get(), stdoutPipe.write.Get(), stderrPipe.write.Get()});
+    // If an exception leaves this function, the destructor kills and collects
+    // the child
+    Child child(Spawn(SplitCommandLine(cmd), {stdinPipe.read.Get(), stdoutPipe.write.Get(), stderrPipe.write.Get()}));
+    pid_t const pid = child.Pid();
     // Close the ends of the child in this process: then the output pipes get
     // EOF when the child exits
     stdinPipe.read.Close();
     stdoutPipe.write.Close();
     stderrPipe.write.Close();
-    ba::posix::stream_descriptor inputPipe(ioc, stdinPipe.write.Release());
-    ba::posix::stream_descriptor outputPipe(ioc, stdoutPipe.read.Release());
-    ba::posix::stream_descriptor errorPipe(ioc, stderrPipe.read.Release());
+    // Give each descriptor to Asio only after the constructor succeeded: else
+    // the Pipe still closes it
+    ba::posix::stream_descriptor inputPipe(ioc, stdinPipe.write.Get());
+    stdinPipe.write.Release();
+    ba::posix::stream_descriptor outputPipe(ioc, stdoutPipe.read.Get());
+    stdoutPipe.read.Release();
+    ba::posix::stream_descriptor errorPipe(ioc, stderrPipe.read.Get());
+    stderrPipe.read.Release();
     p.Print(ToString("fair::mq::tools::execute: pid: ", pid));
 
     // kill the child when the deadline expires; cancel the deadline when both
@@ -249,17 +257,17 @@ execute_result execute(const string& cmd,
     // can close its output before it exits. Kill it at the deadline.
     if (timeout > chrono::milliseconds::zero() && !timedOut) {
         int exitCode = 0;
-        while (!TryWait(pid, exitCode)) {
+        while (!child.TryWait(exitCode)) {
             if (chrono::steady_clock::now() >= deadline) {
                 killAtTimeout();
-                exitCode = Wait(pid);
+                exitCode = child.Wait();
                 break;
             }
             this_thread::sleep_for(chrono::milliseconds(10)); // NOLINT
         }
         result.exit_code = exitCode;
     } else {
-        result.exit_code = Wait(pid);
+        result.exit_code = child.Wait();
     }
 
     p.Print(ToString("fair::mq::tools::execute: exit code: ", result.exit_code));
