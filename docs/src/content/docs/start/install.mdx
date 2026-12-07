@@ -11,11 +11,11 @@ Install FairMQ with the package manager Spack, or build it from source with CMak
 
 ## Requirements
 
-The CI of FairMQ builds and tests FairMQ on Linux x86_64 (Ubuntu 24.04) with GCC 12, 13, 14 and 15 and the dependencies from Spack. It also builds and tests FairMQ with the packages of the distribution: on Linux arm64 (Ubuntu 24.04) with GCC 13, and on Ubuntu 26.04 with Clang 21. A job on macOS (Apple Clang, Homebrew) runs too, but its result does not block a merge.
+The CI of FairMQ builds and tests FairMQ on Linux x86_64 with GCC 12, 14, 15 and 16 and the newest dependencies from Spack, and with the oldest dependencies of the table below. It also builds and tests FairMQ with the default compiler and the packages of these distributions: AlmaLinux 9 (GCC 11), Debian 12 (GCC 12), Ubuntu 24.04 on arm64 (GCC 13) and Ubuntu 26.04 (Clang 21). A job on macOS (Apple Clang, Homebrew) runs too, but its result does not block a merge.
 
 | Dependency | Minimum version | Notes |
 | --- | --- | --- |
-| C++ compiler | C++17, GCC 11 | The configure step stops with an older GCC. |
+| C++ compiler | C++17, GCC 11 | The CI tests GCC 11 to 16, Clang 21 and Apple Clang 17. The configure step stops with an older GCC. |
 | [CMake](https://cmake.org/) | 3.25 | |
 | [Boost](https://www.boost.org/) | 1.74 | With the libraries `container`, `program_options`, `filesystem`, `date_time` and `regex`. |
 | [FairLogger](https://github.com/FairRootGroup/FairLogger) | 2.2.0 | |
@@ -24,7 +24,7 @@ The CI of FairMQ builds and tests FairMQ on Linux x86_64 (Ubuntu 24.04) with GCC
 | [PicoSHA2](https://github.com/okdshin/PicoSHA2) | — | The build always uses a bundled copy. |
 | [GoogleTest](https://github.com/google/googletest) | — | Only for the tests. The build uses a bundled copy by default. |
 | git | — | CMake reads the version of FairMQ from git and gets the bundled copies with git. |
-| LLVM, Clang | 18 (tested: 18 to 20) | Only for the tool `fairmq-tidy`. It needs the clang-tidy libraries too. |
+| LLVM, Clang | 18 (tested: 18, 19, 21, 22, 23) | Only for the tool `fairmq-tidy`. It needs the clang-tidy libraries too. |
 
 The bundled copies are git submodules in the folder `extern/` of the repository. When CMake needs a bundled copy and its folder is empty, CMake runs `git submodule update --init` for it.
 
