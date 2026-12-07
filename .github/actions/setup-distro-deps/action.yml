@@ -1,0 +1,51 @@
+name: Install dependencies from the distribution
+description: >
+  Install the dependencies of FairMQ from the Ubuntu archive (apt) or from
+  Homebrew (macOS), and build FairLogger from source. No Spack: these jobs
+  test the versions that the distributions ship.
+
+inputs:
+  fairlogger:
+    description: 'FairLogger git tag'
+    default: 'v2.3.2'
+  packages:
+    description: 'More apt packages, for example a compiler'
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Install packages (apt)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        echo "::group::Install packages (apt)"
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          libboost-dev libboost-container-dev libboost-program-options-dev \
+          libboost-filesystem-dev libboost-date-time-dev libboost-regex-dev \
+          libzmq3-dev libfmt-dev ninja-build ${{ inputs.packages }}
+        echo "::endgroup::"
+
+    - name: Install packages (Homebrew)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        echo "::group::Install packages (Homebrew)"
+        brew install boost zeromq fmt ninja
+        echo "CMAKE_PREFIX_PATH=$(brew --prefix)" >> "$GITHUB_ENV"
+        echo "::endgroup::"
+
+    - name: Build FairLogger
+      shell: bash
+      run: |
+        echo "::group::Build FairLogger ${{ inputs.fairlogger }}"
+        git clone --depth 1 --branch ${{ inputs.fairlogger }} \
+          https://github.com/FairRootGroup/FairLogger.git "$RUNNER_TEMP/fairlogger-src"
+        cmake -S "$RUNNER_TEMP/fairlogger-src" -B "$RUNNER_TEMP/fairlogger-build" -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release -DUSE_EXTERNAL_FMT=ON -DBUILD_TESTING=OFF \
+          -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/fairlogger"
+        cmake --build "$RUNNER_TEMP/fairlogger-build"
+        cmake --install "$RUNNER_TEMP/fairlogger-build"
+        echo "CMAKE_PREFIX_PATH=$RUNNER_TEMP/fairlogger${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}" >> "$GITHUB_ENV"
+        echo "::endgroup::"

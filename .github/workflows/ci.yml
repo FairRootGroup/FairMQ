@@ -125,6 +125,77 @@ jobs:
       - name: Check installation with a downstream project
         run: test/consumer/check-install.sh build
 
+  distro:
+    if: github.repository == 'FairRootGroup/FairMQ'
+    # Dependencies from the distribution instead of Spack: other compilers,
+    # other architectures, and the versions that users get from apt or brew.
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # arm64, GCC 13.3, Boost 1.83, fmt 9.1, CMake 3.31 (runner image)
+          - name: ubuntu-24.04-arm-gcc-13
+            os: ubuntu-24.04-arm
+            cxx: g++
+            packages: ''
+            experimental: false
+          # Clang 21 with libstdc++ 15, Boost 1.90, fmt 10.1, CMake 4.5 (runner image)
+          - name: ubuntu-26.04-clang-21
+            os: ubuntu-26.04
+            cxx: clang++-21
+            packages: clang-21
+            experimental: false
+          # Apple Clang, Homebrew Boost, ZeroMQ and fmt. The docs do not claim
+          # macOS support, but ALICE (alidist) and FairSoft build FairMQ on
+          # macOS. Not required until it is green.
+          - name: macos-15-apple-clang
+            os: macos-15
+            cxx: c++
+            packages: ''
+            experimental: true
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-tags: true
+          fetch-depth: 0
+
+      - name: Install dependencies
+        uses: ./.github/actions/setup-distro-deps
+        with:
+          packages: ${{ matrix.packages }}
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+        with:
+          key: ${{ github.job }}-${{ matrix.name }}
+          max-size: 500M
+
+      - name: Configure and Build
+        run: |
+          cmake --version
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build
+
+      - name: Test
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo prlimit --pid $$ --memlock=unlimited:unlimited
+          fi
+          ctest --test-dir build --output-on-failure --no-tests=error --parallel 4
+
+      - name: Check installation with a downstream project
+        run: test/consumer/check-install.sh build
+
   sanitizers:
     if: github.repository == 'FairRootGroup/FairMQ'
     name: ${{ matrix.sanitizer.name }}
