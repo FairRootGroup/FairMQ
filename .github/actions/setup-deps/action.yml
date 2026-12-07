@@ -72,7 +72,10 @@ runs:
         spack repo add "$GITHUB_WORKSPACE/test/ci/spack_repo/fairmq_ci"
         spack env create fairmq test/ci/spack-${{ inputs.env }}.yaml
         spack -e fairmq add gcc@${{ inputs.gcc }}
-        spack -e fairmq config add "packages:all:require:'%gcc@${{ inputs.gcc }}'"
+        # Require the GCC of the job as the provider of the language virtuals,
+        # not as a dependency of all packages (packages:all:require:%gcc@N)
+        spack -e fairmq config add "packages:c:require:'gcc@${{ inputs.gcc }}'"
+        spack -e fairmq config add "packages:cxx:require:'gcc@${{ inputs.gcc }}'"
         spack -e fairmq install --fail-fast ${{ inputs.fresh == 'true' && '--fresh' || '' }}
         spack env activate --sh fairmq | grep '^export ' | sed 's/^export //;s/;$//' >> $GITHUB_ENV
         echo "::endgroup::"
