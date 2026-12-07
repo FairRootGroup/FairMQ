@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cerrno>
 #include <csignal>
 #include <fcntl.h>
 #include <stdexcept>
@@ -143,6 +144,26 @@ TEST(Spawn, PipeEndOnStdIOOfChild)
     }
     EXPECT_EQ(received, text);
     EXPECT_EQ(Wait(pid), 0);
+}
+
+
+TEST(Spawn, ChildKillsAndCollects)
+{
+    pid_t pid = -1;
+    {
+        Child const child(Spawn({"sleep", "30"}));
+        pid = child.Pid();
+    }
+    // no process and no zombie: kill() succeeds for a zombie
+    EXPECT_EQ(kill(pid, 0), -1);
+    EXPECT_EQ(errno, ESRCH);
+}
+
+
+TEST(Spawn, ChildWait)
+{
+    Child child(Spawn({"sh", "-c", "exit 5"}));
+    EXPECT_EQ(child.Wait(), 5);
 }
 
 

@@ -239,4 +239,28 @@ bool TryWait(pid_t pid, int& exitCode)
     return true;
 }
 
+Child::~Child()
+{
+    if (!fCollected) {
+        kill(fPid, SIGKILL);
+        try {
+            tools::Wait(fPid);
+        } catch (...) {   // NOLINT(bugprone-empty-catch): a destructor must not throw
+        }
+    }
+}
+
+int Child::Wait()
+{
+    int const exitCode = tools::Wait(fPid);
+    fCollected = true;
+    return exitCode;
+}
+
+bool Child::TryWait(int& exitCode)
+{
+    fCollected = tools::TryWait(fPid, exitCode);
+    return fCollected;
+}
+
 } // namespace fair::mq::tools
