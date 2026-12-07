@@ -11,11 +11,13 @@
 #include <gtest/gtest.h>
 
 #include <cerrno>
+#include <chrono>
 #include <csignal>
 #include <fcntl.h>
 #include <stdexcept>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <unistd.h>
 
 namespace
@@ -164,6 +166,19 @@ TEST(Spawn, ChildWait)
 {
     Child child(Spawn({"sh", "-c", "exit 5"}));
     EXPECT_EQ(child.Wait(), 5);
+}
+
+
+TEST(Spawn, SpawnDetachedCollects)
+{
+    auto const pid = SpawnDetached({"true"});
+    auto const end = chrono::steady_clock::now() + chrono::seconds(10);
+    while (kill(pid, 0) == 0 && chrono::steady_clock::now() < end) {
+        this_thread::sleep_for(chrono::milliseconds(10));
+    }
+    // no process and no zombie
+    EXPECT_EQ(kill(pid, 0), -1);
+    EXPECT_EQ(errno, ESRCH);
 }
 
 

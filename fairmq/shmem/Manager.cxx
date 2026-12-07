@@ -1,5 +1,5 @@
 /********************************************************************************
- *    Copyright (C) 2021 GSI Helmholtzzentrum fuer Schwerionenforschung GmbH    *
+ * Copyright (C) 2021-2026 GSI Helmholtzzentrum fuer Schwerionenforschung GmbH  *
  *                                                                              *
  *              This software is distributed under the terms of the             *
  *              GNU Lesser General Public Licence (LGPL) version 3,             *
@@ -49,10 +49,12 @@ bool Manager::SpawnShmMonitor(const std::string& id)
         args.emplace_back("--verbose");
     }
 
-    // The monitor inherits the environment. Do not wait for it: it daemonizes
-    // itself and outlives this process.
+    // The monitor inherits the environment. With -d it starts the daemon in a
+    // new process and exits at once. Collect it in a detached thread: else it
+    // stays a zombie of this process. Without the new process, for example if
+    // this process has pid 1, the thread waits until the monitor exits.
     try {
-        tools::Spawn(args);
+        tools::SpawnDetached(args);
     } catch (std::system_error const& e) {
         LOG(warn) << "could not start " << exe << ": " << e.what();
         return false;
