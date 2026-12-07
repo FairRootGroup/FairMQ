@@ -360,12 +360,22 @@ jobs:
   tidy-tool:
     if: github.repository == 'FairRootGroup/FairMQ'
     name: tidy-tool-llvm-${{ matrix.llvm }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # the LLVM releases of the Ubuntu 24.04 archive from 18
-        llvm: ['18', '19', '20']
+        # The default LLVM of the supported distribution releases: 18 (Ubuntu
+        # 24.04), 19 (Debian 13), 21 (Ubuntu 26.04), 22 (EL 8 to 10, Fedora
+        # 44), and the newest release (apt.llvm.org, Fedora 45)
+        include:
+          - {llvm: '18', os: ubuntu-24.04}
+          - {llvm: '19', os: ubuntu-24.04}
+          - {llvm: '21', os: ubuntu-26.04}
+          # The ClangTargets.cmake of LLVM 22 (Ubuntu) and LLVM 23
+          # (apt.llvm.org) link clangd targets to gRPC::grpc++ without a
+          # find_dependency(gRPC): no fairmq-clangd
+          - {llvm: '22', os: ubuntu-26.04, clangd: 'OFF'}
+          - {llvm: '23', os: ubuntu-26.04, clangd: 'OFF', apt-llvm-org: true}
 
     steps:
       - uses: actions/checkout@v7
@@ -374,10 +384,17 @@ jobs:
           fetch-tags: true
           fetch-depth: 0
 
-      - name: Setup spack environment
-        uses: ./.github/actions/setup-deps
-        with:
-          gcc: '14'
+      # Distribution packages, not Spack: the Spack build cache holds
+      # ubuntu24.04 binaries only, and the job builds no FairMQ library
+      - name: Install dependencies
+        uses: ./.github/actions/setup-distro-deps
+
+      - name: Add apt.llvm.org
+        if: matrix.apt-llvm-org
+        run: |
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
+          echo "deb http://apt.llvm.org/$(lsb_release -cs)/ llvm-toolchain-$(lsb_release -cs)-${{ matrix.llvm }} main" \
+            | sudo tee /etc/apt/sources.list.d/llvm.list
 
       - name: Install LLVM
         run: |
@@ -405,14 +422,14 @@ jobs:
             -DBUILD_TESTING=ON \
             -DBUILD_EXAMPLES=OFF \
             -DBUILD_TIDY_TOOL=ON \
-            -DBUILD_TIDY_CLANGD=ON \
+            -DBUILD_TIDY_CLANGD=${{ matrix.clangd || 'ON' }} \
             -DLLVM_DIR=/usr/lib/llvm-${{ matrix.llvm }}/lib/cmake/llvm \
             -DClang_DIR=/usr/lib/llvm-${{ matrix.llvm }}/lib/cmake/clang \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build
-        run: cmake --build build --target fairmq-tidy fairmq-tidy-plugin fairmq-clangd
+        run: cmake --build build --target fairmq-tidy fairmq-tidy-plugin ${{ matrix.clangd != 'OFF' && 'fairmq-clangd' || '' }}
 
       - name: Test
         run: ctest --test-dir build --output-on-failure --no-tests=error -R '^tidy\.'
