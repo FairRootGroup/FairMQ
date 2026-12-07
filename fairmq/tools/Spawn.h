@@ -101,6 +101,12 @@ pid_t Spawn(const std::vector<std::string>& args, StdIO stdio = {});
 /// @throws std::system_error
 int Wait(pid_t pid);
 
+/// Collect the child if it has stopped, but do not wait.
+/// @return true and the exit code as for Wait() if the child has stopped,
+///         false if it still runs
+/// @throws std::system_error
+bool TryWait(pid_t pid, int& exitCode);
+
 } // namespace fair::mq::tools
 
 #endif /* FAIR_MQ_TOOLS_SPAWN_H */

@@ -208,4 +208,22 @@ TEST(Execute, Timeout)
     EXPECT_NE(result.console_out.find("timeout after 200 ms"), string::npos) << result.console_out;
 }
 
+TEST(Execute, TimeoutChildClosesOutput)
+{
+    // the output pipes get EOF before the child exits
+    auto const start = chrono::steady_clock::now();
+    auto const result = execute(R"(sh -c "exec >/dev/null 2>&1; sleep 5")", "", "", -1, chrono::milliseconds(200));
+    EXPECT_LT(chrono::steady_clock::now() - start, chrono::seconds(3));
+    EXPECT_EQ(result.exit_code, SIGKILL) << result.console_out;
+}
+
+TEST(Execute, TimeoutGrandchildKeepsOutput)
+{
+    // after SIGKILL to sh, its child sleep keeps the output pipes open
+    auto const start = chrono::steady_clock::now();
+    auto const result = execute(R"(sh -c "sleep 5; echo done")", "", "", -1, chrono::milliseconds(200));
+    EXPECT_LT(chrono::steady_clock::now() - start, chrono::seconds(3));
+    EXPECT_EQ(result.exit_code, SIGKILL) << result.console_out;
+}
+
 } // namespace

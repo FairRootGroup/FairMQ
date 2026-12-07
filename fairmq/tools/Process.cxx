@@ -146,7 +146,14 @@ execute_result execute(const string& cmd,
     p.Print(ToString("fair::mq::tools::execute: pid: ", pid));
 
     // kill the child when the deadline expires; cancel the deadline when both
-    // output pipes are closed (the child has exited)
+    // output pipes are closed. The child can still run then: see below.
+    auto const deadline = chrono::steady_clock::now() + timeout;
+    bool timedOut = false;
+    auto const killAtTimeout = [&]() {
+        p.Print(ToString("fair::mq::tools::execute: timeout after ", timeout.count(), " ms, killing pid ", pid));
+        kill(pid, SIGKILL);
+        timedOut = true;
+    };
     ba::steady_timer deadlineTimer(ioc);
     int openPipes = 2;
     auto onPipeClosed = [&]() {
@@ -158,8 +165,15 @@ execute_result execute(const string& cmd,
         deadlineTimer.expires_after(timeout);
         deadlineTimer.async_wait([&](const bs::error_code& ec) {
             if (!ec) {
-                p.Print(ToString("fair::mq::tools::execute: timeout after ", timeout.count(), " ms, killing pid ", pid));
-                kill(pid, SIGKILL);
+                killAtTimeout();
+                // A grandchild can keep the pipes open after the child is
+                // killed: do not wait for them
+                bs::error_code ignore;
+                inputPipe.close(ignore);
+                outputPipe.close(ignore);
+                errorPipe.close(ignore);
+                inputTimer.cancel();
+                signalTimer.cancel();
             }
         });
     }
@@ -171,11 +185,11 @@ execute_result execute(const string& cmd,
                 ba::async_write(inputPipe, inputBuffer, [&](const bs::error_code& ec2, size_t /* n */) {
                     if (!ec2) {
                         // inputPipe.async_close();
-                    } else {
+                    } else if (ec2 != ba::error::operation_aborted) {
                         p.Print(ToString("error in boost::asio::async_write: ", ec2.message()));
                     }
                 });
-            } else {
+            } else if (ec1 != ba::error::operation_aborted) {
                 p.Print(ToString("error in boost::asio::deadline_timer.async_wait: ", ec1.message()));
             }
         });
@@ -185,7 +199,7 @@ execute_result execute(const string& cmd,
         signalTimer.async_wait([&](const bs::error_code& ec1) {
             if (!ec1) {
                 kill(pid, sig);
-            } else {
+            } else if (ec1 != ba::error::operation_aborted) {
                 p.Print(ToString("error in boost::asio::deadline_timer.async_wait: ", ec1.message()));
             }
         });
@@ -202,7 +216,7 @@ execute_result execute(const string& cmd,
 
             ba::async_read_until(outputPipe, outputBuffer, delimiter, onStdOut);
         } else {
-            if (ec != ba::error::eof) {
+            if (ec != ba::error::eof && ec != ba::error::operation_aborted) {
                 p.Print(ec.message());
             }
             onPipeClosed();
@@ -221,7 +235,7 @@ execute_result execute(const string& cmd,
 
             ba::async_read_until(errorPipe, errorBuffer, delimiter, onStdErr);
         } else {
-            if (ec != ba::error::eof) {
+            if (ec != ba::error::eof && ec != ba::error::operation_aborted) {
                 p.Print(ec.message());
             }
             onPipeClosed();
@@ -231,7 +245,22 @@ execute_result execute(const string& cmd,
 
     ioc.run();
 
-    result.exit_code = Wait(pid);
+    // Both output pipes are closed. With a timeout, the child can still run: it
+    // can close its output before it exits. Kill it at the deadline.
+    if (timeout > chrono::milliseconds::zero() && !timedOut) {
+        int exitCode = 0;
+        while (!TryWait(pid, exitCode)) {
+            if (chrono::steady_clock::now() >= deadline) {
+                killAtTimeout();
+                exitCode = Wait(pid);
+                break;
+            }
+            this_thread::sleep_for(chrono::milliseconds(10)); // NOLINT
+        }
+        result.exit_code = exitCode;
+    } else {
+        result.exit_code = Wait(pid);
+    }
 
     p.Print(ToString("fair::mq::tools::execute: exit code: ", result.exit_code));
     result.console_out = out.str();
