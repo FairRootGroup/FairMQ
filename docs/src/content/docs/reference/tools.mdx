@@ -181,7 +181,7 @@ execute_result execute(const std::string& cmd,
 | --- | --- |
 | `cmd` | The command line. `execute()` splits it into arguments at spaces. Double quotes put spaces into one argument and are removed. `\"` is a double quote in an argument. If the first argument has no `/`, `execute()` searches it in `$PATH`. There is no other shell syntax: for example for a redirection, run the command with `sh -c`, as the test below does. |
 | `prefix` | The text before each line of the output, for example `"[sampler] "`. |
-| `input` | Text for the standard input of the child. `execute()` writes it 1000 ms after the start. It does not close the standard input after that. |
+| `input` | Text for the standard input of the child. `execute()` writes it 1000 ms after the start. It does not close the standard input after that. If the child exits before, the write fails: `execute()` writes `error in boost::asio::async_write: Broken pipe` to the output and continues. `SIGPIPE` does not stop the calling process. |
 | `sig` | A signal, for example `SIGINT`. If it is not `-1`, `execute()` sends it to the child 2000 ms after the start. |
 | `timeout` | [Second overload](/api/fair/mq/tools/#execute-2) only. After this time, `execute()` stops the child with `SIGKILL`. `0` means no limit. The first overload has no limit. |
 

@@ -192,6 +192,16 @@ TEST(Execute, Input)
     EXPECT_NE(result.console_out.find("from stdin"), string::npos) << result.console_out;
 }
 
+TEST(Execute, InputToExitedChild)
+{
+    // the write to the stdin of the exited child fails: no SIGPIPE ends this
+    // process
+    auto const result = execute("true", "", "lost\n");
+    EXPECT_EQ(result.exit_code, 0);
+    EXPECT_NE(result.console_out.find("Broken pipe"), string::npos) << result.console_out;
+}
+
+
 TEST(Execute, Signal)
 {
     // execute() sends the signal approx. 2 s after the start.
