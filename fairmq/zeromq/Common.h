@@ -11,6 +11,8 @@
 #include <fairlogger/Logger.h>
 #include <fairmq/Error.h>
 #include <fairmq/tools/Strings.h>
+#include <atomic>
+#include <cstdint>
 #include <stdexcept>
 #include <string_view>
 #include <zmq.h>
@@ -132,7 +134,12 @@ inline auto makeMonitorSocket(void* zmqCtx, void* socketToMonitor, std::string_v
         return nullptr;
     }
 
-    auto const address(tools::ToString("inproc://", id));
+    // Each monitor gets its own address. A socket of the same id can exist while the monitor of
+    // the previous socket still closes, e.g. when Channel::Init() replaces the socket. With a
+    // shared address, the new reading socket can connect to the old monitor, and the close of
+    // the new socket then blocks in zmq_socket_monitor().
+    static std::atomic<std::uint64_t> counter{0};
+    auto const address(tools::ToString("inproc://", id, ".monitor.", counter.fetch_add(1)));
     {   // Create writing monitor socket on socket to be monitored and subscribe
         // to all relevant events needed to compute connected peers
         // from http://api.zeromq.org/master:zmq-socket-monitor:

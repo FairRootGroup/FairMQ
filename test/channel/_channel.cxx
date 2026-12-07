@@ -1,5 +1,5 @@
 /********************************************************************************
- * Copyright (C) 2018-2021 GSI Helmholtzzentrum fuer Schwerionenforschung GmbH  *
+ * Copyright (C) 2018-2026 GSI Helmholtzzentrum fuer Schwerionenforschung GmbH  *
  *                                                                              *
  *              This software is distributed under the terms of the             *
  *              GNU Lesser General Public Licence (LGPL) version 3,             *
@@ -121,11 +121,37 @@ auto testConnectedPeers(std::string const& transport)
     ASSERT_TRUE(test::WaitUntil([&] { return ch1.GetNumberOfConnectedPeers() == zero; }));
 }
 
+auto testReusedSocketIds(std::string const& transport)
+{
+    ProgOptions config;
+    test::Configure(config);
+    unsigned long constexpr one(1);
+    auto factory(TransportFactory::CreateTransportFactory(transport, tools::Uuid(), &config));
+
+    Channel ch1("ch1", "pair", factory);
+    Channel ch2("ch2", "pair", factory);
+    for (int i = 0; i < 10; ++i) {
+        // Init() makes a new socket with the same id before the old socket closes
+        ch1.Init();
+        ch2.Init();
+        test::IpcAddress const address(tools::ToString("reused_socket_ids_", i));
+        ASSERT_TRUE(ch1.Bind(address));
+        ASSERT_TRUE(ch2.Connect(address));
+        ASSERT_TRUE(test::WaitUntil([&] { return ch1.GetNumberOfConnectedPeers() == one; }));
+        ASSERT_TRUE(test::WaitUntil([&] { return ch2.GetNumberOfConnectedPeers() == one; }));
+    }
+}
+
 using ConnectedPeers = test::TransportTest;
 
 TEST_P(ConnectedPeers, Pair)
 {
     testConnectedPeers(GetParam().transport);
+}
+
+TEST_P(ConnectedPeers, ReusedSocketIds)
+{
+    testReusedSocketIds(GetParam().transport);
 }
 
 INSTANTIATE_TEST_SUITE_P(, ConnectedPeers, test::BasicTransports(), test::TransportParamName());
