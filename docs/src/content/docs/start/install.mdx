@@ -11,7 +11,7 @@ Install FairMQ with the package manager Spack, or build it from source with CMak
 
 ## Requirements
 
-The CI of FairMQ builds and tests FairMQ on Linux (Ubuntu 24.04) with GCC 12, 13, 14 and 15. The CI does not test other platforms.
+The CI of FairMQ builds and tests FairMQ on Linux x86_64 (Ubuntu 24.04) with GCC 12, 13, 14 and 15 and the dependencies from Spack. It also builds and tests FairMQ with the packages of the distribution: on Linux arm64 (Ubuntu 24.04) with GCC 13, and on Ubuntu 26.04 with Clang 21. A job on macOS (Apple Clang, Homebrew) runs too, but its result does not block a merge.
 
 | Dependency | Minimum version | Notes |
 | --- | --- | --- |
