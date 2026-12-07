@@ -160,14 +160,23 @@ pid_t Spawn(const std::vector<std::string>& args, StdIO stdio)
     return pid;
 }
 
-int Wait(pid_t pid)
+namespace
 {
-    int status = 0;
-    while (waitpid(pid, &status, 0) < 0) {
+
+/// waitpid() with a retry on EINTR
+pid_t WaitPid(pid_t pid, int& status, int options)
+{
+    pid_t rc = -1;
+    while ((rc = waitpid(pid, &status, options)) < 0) {
         if (errno != EINTR) {
             throw std::system_error(errno, std::system_category(), "waitpid");
         }
     }
+    return rc;
+}
+
+int ExitCode(int status)
+{
     if (WIFEXITED(status)) {
         return WEXITSTATUS(status);
     }
@@ -175,6 +184,25 @@ int Wait(pid_t pid)
         return WTERMSIG(status);
     }
     return status;
+}
+
+} // namespace
+
+int Wait(pid_t pid)
+{
+    int status = 0;
+    WaitPid(pid, status, 0);
+    return ExitCode(status);
+}
+
+bool TryWait(pid_t pid, int& exitCode)
+{
+    int status = 0;
+    if (WaitPid(pid, status, WNOHANG) == 0) {
+        return false;
+    }
+    exitCode = ExitCode(status);
+    return true;
 }
 
 } // namespace fair::mq::tools
