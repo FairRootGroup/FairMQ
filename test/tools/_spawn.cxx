@@ -102,4 +102,17 @@ TEST(Spawn, FindExecutable)
     EXPECT_EQ(FindExecutable("bin", "/"), "");
 }
 
+TEST(Spawn, FindExecutableInCurrentDirectory)
+{
+    // an executable file in the current directory
+    string const name("fairmq-test-find-executable-" + to_string(getpid()));
+    int const fd = open(name.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0700);   // NOLINT
+    ASSERT_NE(fd, -1);
+    close(fd);
+    // an empty entry is the current directory, an empty list has no entries
+    EXPECT_EQ(FindExecutable(name, "/fairmq-test-no-such-dir:"), "./" + name);
+    EXPECT_EQ(FindExecutable(name, ""), "");
+    unlink(name.c_str());
+}
+
 } // namespace
