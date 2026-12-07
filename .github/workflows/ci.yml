@@ -17,11 +17,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gcc: ['12', '13', '14', '15']
+        # Spack gives the newest dependencies. GCC 16 builds as C++20, its
+        # default. The jobs distro and distro-container test GCC 11 (EL 9),
+        # 12 (Debian 12) and 13 (Ubuntu 24.04) with the packages of these
+        # distributions.
+        gcc: ['12', '14', '15', '16']
         env: ['latest']
-        include:
-          - gcc: '15'
-            env: 'boost187'
 
     steps:
       - uses: actions/checkout@v7
@@ -77,9 +78,11 @@ jobs:
       - name: Check installation with a downstream project
         run: test/consumer/check-install.sh build
 
-  min-cmake:
+  minimum:
     if: github.repository == 'FairRootGroup/FairMQ'
-    name: min-cmake-3.25
+    # The oldest CMake, GCC and dependencies that FairMQ declares and that
+    # the CI can build (test/ci/spack-minimum.yaml).
+    name: minimum
     runs-on: ubuntu-24.04
 
     steps:
@@ -92,7 +95,8 @@ jobs:
       - name: Setup spack environment
         uses: ./.github/actions/setup-deps
         with:
-          gcc: '14'
+          gcc: '12'
+          env: minimum
 
       - name: ccache
         uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
