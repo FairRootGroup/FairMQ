@@ -186,7 +186,8 @@ execute_result execute(const std::string& cmd,
 | `timeout` | [Second overload](/api/fair/mq/tools/#execute-2) only. After this time, `execute()` stops the child with `SIGKILL`. `0` means no limit. The first overload has no limit. |
 
 `execute()` starts the child with `posix_spawnp()`. If the child cannot start, for example because
-the executable is not found, `execute()` throws `std::system_error`.
+the executable is not found, `execute()` throws `std::system_error`. The child gets the default
+action for each signal, also for a signal that the calling process ignores.
 
 The [overload with `timeout`](/api/fair/mq/tools/#execute-2) is on `dev` and is not in a release yet (see
 [Release notes](/project/release-notes/#unreleased-on-dev)).

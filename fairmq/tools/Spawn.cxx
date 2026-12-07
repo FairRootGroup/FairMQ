@@ -70,12 +70,22 @@ class Attributes
     Attributes& operator=(Attributes&&) = delete;
     ~Attributes() { posix_spawnattr_destroy(&fAttr); }
 
-    void ClearSignalMask()
+    /// An empty signal mask, and the default action for each signal: a signal
+    /// that this process ignores, for example SIGPIPE, is not ignored in the
+    /// child
+    void ResetSignals()
     {
         sigset_t noSignals;
         sigemptyset(&noSignals);
         Check(posix_spawnattr_setsigmask(&fAttr, &noSignals), "posix_spawnattr_setsigmask");
-        Check(posix_spawnattr_setflags(&fAttr, POSIX_SPAWN_SETSIGMASK), "posix_spawnattr_setflags");
+        sigset_t allSignals;
+        sigfillset(&allSignals);
+        sigdelset(&allSignals, SIGKILL);   // these two have no action to set
+        sigdelset(&allSignals, SIGSTOP);
+        Check(posix_spawnattr_setsigdefault(&fAttr, &allSignals), "posix_spawnattr_setsigdefault");
+        // One call: a second posix_spawnattr_setflags() replaces the flags
+        Check(posix_spawnattr_setflags(&fAttr, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF),
+              "posix_spawnattr_setflags");
     }
     const posix_spawnattr_t* Get() const { return &fAttr; }
 
@@ -153,7 +163,7 @@ pid_t Spawn(const std::vector<std::string>& args, StdIO stdio)
     actions.Dup2(stdio.out, STDOUT_FILENO);
     actions.Dup2(stdio.err, STDERR_FILENO);
     Attributes attr;
-    attr.ClearSignalMask();
+    attr.ResetSignals();
 
     pid_t pid = -1;
     if (int const rc = posix_spawnp(&pid, argv[0], actions.Get(), attr.Get(), argv.data(), environ);
