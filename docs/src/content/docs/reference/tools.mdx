@@ -190,8 +190,8 @@ the executable is not found, `execute()` throws `std::system_error`. The child g
 action for each signal, also for a signal that the calling process ignores. If an exception leaves
 `execute()`, it stops the child with `SIGKILL` and collects it.
 
-The [overload with `timeout`](/api/fair/mq/tools/#execute-2) is on `dev` and is not in a release yet (see
-[Release notes](/project/release-notes/#unreleased-on-dev)).
+The [overload with `timeout`](/api/fair/mq/tools/#execute-2) is new in v1.12.0 (see
+[Release notes](/project/release-notes/#v1120)).
 
 `execute()` writes each line to `std::cout` and to `console_out`, with the prefix
 ([Process.cxx](/source/fairmq/tools/Process.cxx/#L138-L331)):
