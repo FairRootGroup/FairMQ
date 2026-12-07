@@ -3,6 +3,8 @@ spack:
     # fairlogger and boost are left uninstrumented on purpose: no tsan report
     # has ever implicated them. Should that change, instrument them with
     # per-node flags like libzmq below.
+    # FairLogger 2.3.0 to 2.3.2 call std::localtime() for the timestamp of each
+    # line, which is not thread-safe: tsan reports a race when two threads log
     - "fairlogger@2.2.0 ^fmt@:11"
     - "boost@1.74: +container +program_options +filesystem +date_time +regex"
     # libzmq (and the libsodium it links) are built with ThreadSanitizer

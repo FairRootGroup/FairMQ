@@ -1,10 +1,12 @@
 spack:
   specs:
+    # The oldest versions that FairMQ declares (cmake/FairMQDependencies.cmake)
+    # and that Spack builds with GCC 12. Keep in sync with the table in
+    # docs/src/content/docs/start/install.mdx.
     - "fairlogger@2.2.0 ^fmt@:11"
-    - "boost@1.87 +container +program_options +filesystem +date_time +regex"
-    - "libzmq@4.1.4:"
+    - "boost@1.74.0 +container +program_options +filesystem +date_time +regex"
+    - "libzmq@4.3.4"
     - ninja
-    - "cmake@3.15:"
 
   concretizer:
     targets:

@@ -1,10 +1,13 @@
 spack:
   specs:
-    - "fairlogger@2.2.0 ^fmt@:11"
+    # FairLogger 2.3.1 is the first that builds with fmt 12. Without ^fmt@12:
+    # Spack reuses fmt 11 from the build cache
+    - "fairlogger@2.3.1: ^fmt@12:"
     - "boost@1.74: +container +program_options +filesystem +date_time +regex"
     - "libzmq@4.3.4:"
     - ninja
-    - "cmake@3.15:"
+    # Spack prefers cmake@3.31: without the bound the CI never uses CMake 4
+    - "cmake@4:"
 
   concretizer:
     targets:

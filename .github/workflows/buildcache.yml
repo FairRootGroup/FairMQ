@@ -26,11 +26,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gcc: ['12', '13', '14', '15']
+        gcc: ['12', '14', '15', '16']
         env: ['latest']
         include:
-          - gcc: '15'
-            env: 'boost187'
+          - gcc: '12'
+            env: 'minimum'
           - gcc: '15'
             env: 'tsan'
 
