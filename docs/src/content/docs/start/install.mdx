@@ -124,7 +124,7 @@ If a dependency is not in a system directory, give its installation prefix to CM
 | Option | Default | What it does |
 | --- | --- | --- |
 | `CMAKE_BUILD_TYPE` | `RelWithDebInfo` | Sets the build type: `Debug`, `Release` or `RelWithDebInfo`. |
-| `CMAKE_INSTALL_PREFIX` | `/usr/local` | Sets the installation directory. Set it when you configure, because the installed start scripts of the examples contain this path. |
+| `CMAKE_INSTALL_PREFIX` | `/usr/local` | Sets the installation directory. `cmake --install <build> --prefix <dir>` overrides it at the install step. |
 | `BUILD_TESTING` | `OFF` | Builds the tests. |
 | `BUILD_EXAMPLES` | `ON` | Builds the examples. `cmake --install` also installs them and their start scripts. |
 | `BUILD_TIDY_TOOL` | `OFF` | Builds the tool [`fairmq-tidy`](/tools/fairmq-tidy/). It needs LLVM and Clang. |
@@ -143,8 +143,6 @@ cmake -S fairmq_source -B fairmq_build -DBUILD_TESTING=ON
 cmake --build fairmq_build
 ctest --test-dir fairmq_build --output-on-failure -j "$(nproc)"
 ```
-
-The option `--test-dir` needs CMake 3.20 or later. With an older CMake, run `ctest` in the build directory.
 
 The name of each test starts with the name of its test suite. The test suites are `Channel`, `Device`, `EventManager`, `MemoryResources`, `Message`, `Parts`, `Plugins`, `PluginServices`, `PluginsPrelinked`, `Poller`, `Properties`, `Protocols`, `Region`, `StateMachine`, `Tools` and `Transport`. The tests of the examples have names like `Example.1-1.zeromq` and `Example.1-1.shmem`.
 
