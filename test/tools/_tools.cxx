@@ -202,6 +202,22 @@ TEST(Execute, InputToExitedChild)
 }
 
 
+TEST(Execute, LastLineWithoutNewline)
+{
+    auto const result = execute(R"(printf "first\nlast")");
+    EXPECT_EQ(result.exit_code, 0);
+    EXPECT_NE(result.console_out.find("\nfirst\nlast\n"), string::npos) << result.console_out;
+}
+
+
+TEST(Execute, LastErrorLineWithoutNewline)
+{
+    auto const result = execute(R"(sh -c "printf last >&2")");
+    EXPECT_EQ(result.exit_code, 0);
+    EXPECT_NE(result.console_out.find("error: last\n"), string::npos) << result.console_out;
+}
+
+
 TEST(Execute, Signal)
 {
     // execute() sends the signal approx. 2 s after the start.
