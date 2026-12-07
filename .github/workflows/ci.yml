@@ -269,16 +269,16 @@ jobs:
           - name: asan+lsan+ubsan
             gcc: '14'
             env: latest
-            options: |
-              ENABLE_SANITIZER_ADDRESS=ON
-              ENABLE_SANITIZER_LEAK=ON
-              ENABLE_SANITIZER_UNDEFINED_BEHAVIOR=ON
-              FAIRMQ_DEBUG_MODE=ON
+            options: >-
+              -DENABLE_SANITIZER_ADDRESS=ON
+              -DENABLE_SANITIZER_LEAK=ON
+              -DENABLE_SANITIZER_UNDEFINED_BEHAVIOR=ON
+              -DFAIRMQ_DEBUG_MODE=ON
             cxx-flags: -O1 -fno-omit-frame-pointer
           - name: tsan
             gcc: '15'
             env: tsan
-            options: ENABLE_SANITIZER_THREAD=ON
+            options: -DENABLE_SANITIZER_THREAD=ON
             cxx-flags: -fno-omit-frame-pointer
 
     steps:
@@ -314,17 +314,16 @@ jobs:
           echo "test_library_path=$prefix/lib" >> $GITHUB_ENV
 
       - name: Configure and Build
-        uses: threeal/cmake-action@725d1314ccf9ea922805d7e3f9d9bcbca892b406 # v2.1.0
-        with:
-          generator: Ninja
-          cxx-flags: ${{ matrix.sanitizer.cxx-flags }}
-          options: |
-            CMAKE_BUILD_TYPE=Debug
-            BUILD_TESTING=ON
-            CMAKE_C_COMPILER_LAUNCHER=ccache
-            CMAKE_CXX_COMPILER_LAUNCHER=ccache
-            FAIRMQ_TEST_LD_LIBRARY_PATH=${{ env.test_library_path }}
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            "-DCMAKE_CXX_FLAGS=${{ matrix.sanitizer.cxx-flags }}" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            "-DFAIRMQ_TEST_LD_LIBRARY_PATH=${test_library_path:-}" \
             ${{ matrix.sanitizer.options }}
+          cmake --build build
 
       - name: Verify tsan instrumentation wiring
         if: matrix.sanitizer.name == 'tsan'
