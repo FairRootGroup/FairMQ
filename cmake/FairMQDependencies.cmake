@@ -70,6 +70,10 @@ endif()
 if(BUILD_TIDY_TOOL)
   enable_language(C) # LLVMConfig.cmake runs C compile checks
   find_package2(PRIVATE LLVM REQUIRED)
+  # LLVMConfigVersion.cmake accepts only the same major version: check here
+  if(LLVM_VERSION_MAJOR LESS 18)
+    message(FATAL_ERROR "fairmq-tidy needs LLVM 18 or later. Found LLVM ${LLVM_VERSION} in ${LLVM_DIR}.")
+  endif()
   find_package2(PRIVATE Clang REQUIRED CONFIG HINTS "${LLVM_LIBRARY_DIR}/cmake/clang")
   set(Clang_VERSION ${LLVM_VERSION})
 endif()

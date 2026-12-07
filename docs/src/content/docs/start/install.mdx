@@ -24,7 +24,7 @@ The CI of FairMQ builds and tests FairMQ on Linux (Ubuntu 24.04) with GCC 12, 13
 | [PicoSHA2](https://github.com/okdshin/PicoSHA2) | — | The build always uses a bundled copy. |
 | [GoogleTest](https://github.com/google/googletest) | — | Only for the tests. The build uses a bundled copy by default. |
 | git | — | CMake reads the version of FairMQ from git and gets the bundled copies with git. |
-| LLVM, Clang | 17 (tested: 17 to 20) | Only for the tool `fairmq-tidy`. It needs the clang-tidy libraries too. |
+| LLVM, Clang | 18 (tested: 18 to 20) | Only for the tool `fairmq-tidy`. It needs the clang-tidy libraries too. |
 
 The bundled copies are git submodules in the folder `extern/` of the repository. When CMake needs a bundled copy and its folder is empty, CMake runs `git submodule update --init` for it.
 
