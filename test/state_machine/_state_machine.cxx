@@ -280,6 +280,8 @@ TEST(StateMachine, UnsubscribeFromStateChange)
     std::atomic<int> calls{0};
     m.fFsm.SubscribeToStateChange("counter", [&](State) { ++calls; });
     ASSERT_TRUE(m.Change(Transition::InitDevice, State::InitializingDevice));
+    // the state changes before the callbacks run
+    ASSERT_TRUE(test::WaitUntil([&] { return calls == 1; }));
     m.fFsm.UnsubscribeFromStateChange("counter");
     m.fFsm.UnsubscribeFromStateChange("no such key"); // no effect
     ASSERT_TRUE(m.Change(Transition::CompleteInit, State::Initialized));
