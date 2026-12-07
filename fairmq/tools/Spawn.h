@@ -83,9 +83,10 @@ struct StdIO
 /// Start a program in a child process with posix_spawnp().
 ///
 /// args[0] is the program: a name without a slash is searched in $PATH, as
-/// for execvp(). The child gets the environment of this process and an empty
-/// signal mask. Each file descriptor of this process with the close-on-exec
-/// flag is closed in the child.
+/// for execvp(). The child gets the environment of this process, an empty
+/// signal mask and the default action for each signal, also for a signal that
+/// this process ignores. Each file descriptor of this process with the
+/// close-on-exec flag is closed in the child.
 ///
 /// The caller must collect the child with Wait(), or the child stays a zombie
 /// after it exits until this process exits.

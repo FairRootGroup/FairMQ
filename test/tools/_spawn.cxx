@@ -74,6 +74,23 @@ TEST(Spawn, StdIO)
     EXPECT_EQ(Wait(pid), 0);
 }
 
+TEST(Spawn, IgnoredSignalIsResetInChild)
+{
+    // An ignored signal stays ignored after exec(): Spawn() must reset it
+    auto const old = signal(SIGPIPE, SIG_IGN);   // NOLINT
+    ASSERT_NE(old, SIG_ERR);
+    pid_t pid = -1;
+    try {
+        pid = Spawn({"sh", "-c", "kill -s PIPE $$; exit 0"});
+    } catch (...) {
+        signal(SIGPIPE, old);   // NOLINT
+        throw;
+    }
+    signal(SIGPIPE, old);   // NOLINT
+    EXPECT_EQ(Wait(pid), SIGPIPE);
+}
+
+
 TEST(Spawn, PipeIsCloseOnExec)
 {
     Pipe const pipe = MakePipe();
