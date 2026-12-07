@@ -15,6 +15,7 @@
 #include <csignal>   // kill, signals
 #include <iostream>
 #include <mutex>
+#include <pthread.h>   // pthread_sigmask
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -25,6 +26,43 @@
 using namespace std;
 namespace ba = boost::asio;
 namespace bs = boost::system;
+
+namespace
+{
+
+/// Blocks SIGPIPE in the calling thread while the object lives. A write to
+/// the stdin of a child that has exited then fails with EPIPE, and SIGPIPE
+/// does not end this process. The destructor discards a SIGPIPE that the
+/// block held back.
+class SigPipeBlock
+{
+  public:
+    SigPipeBlock()
+    {
+        sigemptyset(&fSigPipe);
+        sigaddset(&fSigPipe, SIGPIPE);
+        pthread_sigmask(SIG_BLOCK, &fSigPipe, &fOld);
+    }
+    SigPipeBlock(const SigPipeBlock&) = delete;
+    SigPipeBlock& operator=(const SigPipeBlock&) = delete;
+    SigPipeBlock(SigPipeBlock&&) = delete;
+    SigPipeBlock& operator=(SigPipeBlock&&) = delete;
+    ~SigPipeBlock()
+    {
+        sigset_t pending;
+        if (!sigismember(&fOld, SIGPIPE) && sigpending(&pending) == 0 && sigismember(&pending, SIGPIPE)) {
+            int sig = 0;
+            sigwait(&fSigPipe, &sig);
+        }
+        pthread_sigmask(SIG_SETMASK, &fOld, nullptr);
+    }
+
+  private:
+    sigset_t fSigPipe{};
+    sigset_t fOld{};
+};
+
+} // namespace
 
 class LinePrinter
 {
@@ -251,7 +289,10 @@ execute_result execute(const string& cmd,
     };
     ba::async_read_until(errorPipe, errorBuffer, delimiter, onStdErr);
 
-    ioc.run();
+    {
+        SigPipeBlock const block;
+        ioc.run();
+    }
 
     // Both output pipes are closed. With a timeout, the child can still run: it
     // can close its output before it exits. Kill it at the deadline.
