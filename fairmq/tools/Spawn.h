@@ -61,7 +61,9 @@ struct Pipe
 };
 
 /// Make a pipe with the close-on-exec flag on both ends. Thus a child that
-/// another thread starts at the same time does not get the ends.
+/// another thread starts at the same time does not get the ends. The ends are
+/// never the descriptors 0, 1 or 2, also when this process closed one of
+/// them: Spawn() can then give each end to a standard stream of the child.
 /// @throws std::system_error
 Pipe MakePipe();
 

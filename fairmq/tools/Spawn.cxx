@@ -93,6 +93,24 @@ class Attributes
     posix_spawnattr_t fAttr{};
 };
 
+/// Move a descriptor 0, 1 or 2 to the lowest free number from 3, with the
+/// close-on-exec flag. In the child, a dup2() from a descriptor to the same
+/// number does nothing, and only glibc 2.29 and later then clear the
+/// close-on-exec flag (glibc bug 23640): the child would get no stream.
+int AboveStdIO(int fd)
+{
+    if (fd > STDERR_FILENO) {
+        return fd;
+    }
+    int const moved = fcntl(fd, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
+    int const error = errno;
+    close(fd);
+    if (moved < 0) {
+        throw std::system_error(error, std::system_category(), "fcntl(F_DUPFD_CLOEXEC)");
+    }
+    return moved;
+}
+
 } // namespace
 
 void FileDescriptor::Close()
@@ -118,7 +136,10 @@ Pipe MakePipe()
     fcntl(fds[0], F_SETFD, FD_CLOEXEC);
     fcntl(fds[1], F_SETFD, FD_CLOEXEC);
 #endif
-    return {FileDescriptor(fds[0]), FileDescriptor(fds[1])};
+    Pipe result{FileDescriptor(fds[0]), FileDescriptor(fds[1])};
+    result.read = FileDescriptor(AboveStdIO(result.read.Release()));
+    result.write = FileDescriptor(AboveStdIO(result.write.Release()));
+    return result;
 }
 
 std::string FindExecutable(const std::string& name, const std::string& path)

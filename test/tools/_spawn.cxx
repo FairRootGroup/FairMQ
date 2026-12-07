@@ -91,6 +91,61 @@ TEST(Spawn, IgnoredSignalIsResetInChild)
 }
 
 
+TEST(Spawn, PipeEndsAreAboveStdIO)
+{
+    // With descriptor 0 closed, pipe() gives 0 to the next pipe end
+    int const savedStdin = dup(STDIN_FILENO);
+    ASSERT_NE(savedStdin, -1);
+    close(STDIN_FILENO);
+    int readEnd = -1;
+    int writeEnd = -1;
+    {
+        Pipe const pipe = MakePipe();
+        readEnd = pipe.read.Get();
+        writeEnd = pipe.write.Get();
+    }
+    dup2(savedStdin, STDIN_FILENO);
+    close(savedStdin);
+    EXPECT_GT(readEnd, STDERR_FILENO);
+    EXPECT_GT(writeEnd, STDERR_FILENO);
+}
+
+
+TEST(Spawn, PipeEndOnStdIOOfChild)
+{
+    // A pipe end that MakePipe() moved up still gets to the child
+    Pipe out = MakePipe();
+    int const savedStdin = dup(STDIN_FILENO);
+    ASSERT_NE(savedStdin, -1);
+    close(STDIN_FILENO);
+    Pipe in = MakePipe();
+    pid_t pid = -1;
+    try {
+        pid = Spawn({"cat"}, {in.read.Get(), out.write.Get(), -1});
+    } catch (...) {
+        dup2(savedStdin, STDIN_FILENO);
+        close(savedStdin);
+        throw;
+    }
+    in.read.Close();
+    out.write.Close();
+    dup2(savedStdin, STDIN_FILENO);
+    close(savedStdin);
+
+    string const text("through the child\n");
+    ASSERT_EQ(write(in.write.Get(), text.data(), text.size()), static_cast<ssize_t>(text.size()));
+    in.write.Close();   // EOF for cat
+    string received;
+    char buffer[64];
+    ssize_t n = 0;
+    while ((n = read(out.read.Get(), buffer, sizeof(buffer))) > 0) {
+        received.append(buffer, static_cast<size_t>(n));
+    }
+    EXPECT_EQ(received, text);
+    EXPECT_EQ(Wait(pid), 0);
+}
+
+
 TEST(Spawn, PipeIsCloseOnExec)
 {
     Pipe const pipe = MakePipe();
