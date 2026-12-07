@@ -219,11 +219,14 @@ class Socket final : public fair::mq::Socket
             bool repeat = false;
 
             do {
-                fair::mq::MessagePtr part = std::make_unique<Message>(GetTransport());
+                // Keep the static type zmq::Message until the part is stored:
+                // a delete through fair::mq::Message* lets GCC 16 guess a
+                // shmem::Message and warn with -Warray-bounds
+                auto part = std::make_unique<Message>(GetTransport());
 
-                int nbytes = zmq_msg_recv(static_cast<Message*>(part.get())->GetMessage(), fSocket, flags);
+                int nbytes = zmq_msg_recv(part->GetMessage(), fSocket, flags);
                 if (nbytes >= 0) {
-                    static_cast<Message*>(part.get())->Realign();
+                    part->Realign();
                     msgVec.push_back(std::move(part));
                     totalSize += nbytes;
                 } else if (zmq_errno() == EAGAIN || zmq_errno() == EINTR) {
