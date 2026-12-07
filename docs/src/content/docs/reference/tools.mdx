@@ -194,10 +194,10 @@ The [overload with `timeout`](/api/fair/mq/tools/#execute-2) is on `dev` and is 
 [Release notes](/project/release-notes/#unreleased-on-dev)).
 
 `execute()` writes each line to `std::cout` and to `console_out`, with the prefix
-([Process.cxx](/source/fairmq/tools/Process.cxx/#L100-L240)):
+([Process.cxx](/source/fairmq/tools/Process.cxx/#L138-L331)):
 
 - first the command, then `fair::mq::tools::execute: pid: <pid>`,
-- each line of the standard output of the child,
+- each line of the standard output of the child, also a last line without a newline,
 - each line of the standard error, after the text `error: `,
 - `fair::mq::tools::execute: timeout after <n> ms, killing pid <pid>` if the timeout ends,
 - at the end, `fair::mq::tools::execute: exit code: <n>`.

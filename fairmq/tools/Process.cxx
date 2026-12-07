@@ -251,6 +251,17 @@ execute_result execute(const string& cmd,
         });
     }
 
+    // At the end of the output, print the rest of the buffer: a last line
+    // without a newline
+    auto const printRest = [&](ba::streambuf& buffer, const string& linePrefix) {
+        if (buffer.size() > 0) {
+            istream is(&buffer);
+            string line;
+            getline(is, line);
+            p.Print(linePrefix + line);
+        }
+    };
+
     // handle std_out line by line
     function<void(const bs::error_code&, size_t)> onStdOut = [&](const bs::error_code& ec, size_t /* n */) {
         if (!ec) {
@@ -262,6 +273,7 @@ execute_result execute(const string& cmd,
 
             ba::async_read_until(outputPipe, outputBuffer, delimiter, onStdOut);
         } else {
+            printRest(outputBuffer, "");
             if (ec != ba::error::eof && ec != ba::error::operation_aborted) {
                 p.Print(ec.message());
             }
@@ -281,6 +293,7 @@ execute_result execute(const string& cmd,
 
             ba::async_read_until(errorPipe, errorBuffer, delimiter, onStdErr);
         } else {
+            printRest(errorBuffer, "error: ");
             if (ec != ba::error::eof && ec != ba::error::operation_aborted) {
                 p.Print(ec.message());
             }
