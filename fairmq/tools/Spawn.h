@@ -66,7 +66,8 @@ struct Pipe
 Pipe MakePipe();
 
 /// Search an executable file name in a colon-separated list of directories.
-/// An empty entry is the current directory, as for execvp().
+/// An empty entry is the current directory, as for execvp(). An empty list has
+/// no directories.
 /// @return The path of the first match, or an empty string
 std::string FindExecutable(const std::string& name, const std::string& path);
 

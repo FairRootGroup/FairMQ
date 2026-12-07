@@ -113,6 +113,9 @@ Pipe MakePipe()
 
 std::string FindExecutable(const std::string& name, const std::string& path)
 {
+    if (path.empty()) {
+        return {};   // no directories: do not search the current directory
+    }
     std::string::size_type begin = 0;
     while (begin <= path.size()) {
         auto end = path.find(':', begin);
