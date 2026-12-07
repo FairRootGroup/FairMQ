@@ -33,7 +33,13 @@ void NonNamespacedTypesCheck::check(MatchFinder::MatchResult const& result)
 {
     auto const* alias = result.Nodes.getNodeAs<TypedefNameDecl>("alias");
     auto const* loc = result.Nodes.getNodeAs<TypeLoc>("loc");
-    auto const begin = loc->getBeginLoc();
+    // Since LLVM 22 the TypedefTypeLoc also covers a written qualifier such
+    // as '::'. Report and replace the name only, as with LLVM 17 to 21.
+    auto const typedefLoc = loc->getUnqualifiedLoc().getAs<TypedefTypeLoc>();
+    if (!typedefLoc) {
+        return;
+    }
+    auto const begin = typedefLoc.getNameLoc();
     if (begin.isInvalid() || begin.isMacroID()) {
         return;
     }
@@ -48,7 +54,7 @@ void NonNamespacedTypesCheck::check(MatchFinder::MatchResult const& result)
     }
 
     diag(begin, "%0 is deprecated; use '%1'")
-        << alias << replacement << FixItHint::CreateReplacement(loc->getSourceRange(), replacement);
+        << alias << replacement << FixItHint::CreateReplacement(SourceRange(begin, begin), replacement);
 }
 
 }   // namespace fair::mq::tidy
