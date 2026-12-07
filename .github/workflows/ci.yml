@@ -231,8 +231,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # all LLVM releases of the Ubuntu 24.04 archive
-        llvm: ['17', '18', '19', '20']
+        # the LLVM releases of the Ubuntu 24.04 archive from 18
+        llvm: ['18', '19', '20']
 
     steps:
       - uses: actions/checkout@v7

@@ -210,7 +210,7 @@ cmake -S FairMQ -B build -DBUILD_TIDY_TOOL=ON
 cmake --build build
 ```
 
-The tool needs the development files of LLVM and Clang, and the static libraries of clang-tidy (`clangTidy`, `clangTidyMain`). CMake finds Clang next to the LLVM that it found. The CI builds the tool with LLVM 17, 18, 19 and 20. On Ubuntu, install these packages, with `N` the LLVM version:
+The tool needs the development files of LLVM and Clang, and the static libraries of clang-tidy (`clangTidy`, `clangTidyMain`). CMake finds Clang next to the LLVM that it found. The tool needs LLVM 18 or later. The CI builds the tool with LLVM 18, 19 and 20. On Ubuntu, install these packages, with `N` the LLVM version:
 
 ```sh
 apt install llvm-N-dev llvm-N-tools clang-N libclang-N-dev libclang-cppN-dev clang-tools-N libzstd-dev libedit-dev libcurl4-openssl-dev
