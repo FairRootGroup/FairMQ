@@ -21,7 +21,12 @@
 #include <fairmq/tidy/UseAfterSendCheck.h>
 
 #include <clang-tidy/ClangTidyModule.h>
+#include <llvm/Config/llvm-config.h>
+#if LLVM_VERSION_MAJOR < 22
+// Since LLVM 22, ClangTidyModule.h declares ClangTidyModuleRegistry. The old
+// header warns since LLVM 22, and LLVM 24 removes it.
 #include <clang-tidy/ClangTidyModuleRegistry.h>
+#endif
 
 namespace fair::mq::tidy {
 
