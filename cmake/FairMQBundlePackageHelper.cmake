@@ -37,6 +37,8 @@ function(fairmq_init_submodule path)
   if(NOT content)
     message(FATAL_ERROR "The bundled package in ${path} is missing. "
                         "Run `git submodule update --init` in ${PROJECT_SOURCE_DIR}, "
-                        "or install the package. ${log}")
+                        "or install the package. The archives \"Source code\" of a "
+                        "GitHub release do not contain the bundled packages: use the "
+                        "release tarball FairMQ-<version>.tar.gz. ${log}")
   endif()
 endfunction()
