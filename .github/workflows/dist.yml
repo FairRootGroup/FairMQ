@@ -1,0 +1,96 @@
+name: Source tarball
+
+# Makes the source tarball FairMQ-<version>.tar.gz with
+# cmake/FairMQDist.cmake and checks a build from it. For a tag v*, it
+# attaches the tarball, its checksum and codemeta.json to a draft release of
+# the tag. A maintainer then publishes the release.
+
+on:
+  push:
+    branches: [master, dev]
+    tags: ['v*']
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  make:
+    if: github.repository == 'FairRootGroup/FairMQ'
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-tags: true
+          fetch-depth: 0
+
+      - name: Make the source tarball
+        run: |
+          cmake -DOUTDIR=dist -P cmake/FairMQDist.cmake
+          tarball=$(ls dist/FairMQ-*.tar.gz)
+          tar -xzOf "$tarball" "$(basename "$tarball" .tar.gz)/codemeta.json" > dist/codemeta.json
+
+      - name: Check that the tarball is reproducible
+        run: |
+          cmake -DOUTDIR=dist-again -P cmake/FairMQDist.cmake
+          cmp dist/FairMQ-*.tar.gz dist-again/FairMQ-*.tar.gz
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: |
+            dist/FairMQ-*.tar.gz
+            dist/FairMQ-*.tar.gz.sha256
+            dist/codemeta.json
+
+  check:
+    if: github.repository == 'FairRootGroup/FairMQ'
+    needs: make
+    runs-on: ubuntu-24.04
+
+    steps:
+      # Only for the check script and the action setup-deps: the build uses
+      # the tarball
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: dist
+          path: dist
+
+      - name: Setup spack environment
+        uses: ./.github/actions/setup-deps
+        with:
+          gcc: '14'
+
+      - name: Build, test and install from the tarball
+        run: |
+          sudo prlimit --pid $$ --memlock=unlimited:unlimited
+          test/dist/check-dist.sh dist/FairMQ-*.tar.gz
+
+  release:
+    if: github.repository == 'FairRootGroup/FairMQ' && startsWith(github.ref, 'refs/tags/v')
+    needs: [make, check]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: dist
+
+      - name: Attach the files to the draft release of the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes ""
+          fi
+          gh release upload "$TAG" --clobber \
+            FairMQ-*.tar.gz FairMQ-*.tar.gz.sha256 codemeta.json
