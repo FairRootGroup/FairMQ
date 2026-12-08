@@ -38,6 +38,7 @@ The segments and the regions are objects of Boost.Interprocess. Their layout in 
 - **Changed**: without a version source, the configure step shows a warning. It still uses the version `0.0.0.0`. The summary of the configure step shows the source of the version. `cmake/FairMQVersion.cmake` replaces `cmake/GitHelper.cmake`. CMake asks `git rev-parse --show-toplevel` whether the source folder is a Git checkout. Before, it checked for a `.git` entry.
 - **Changed**: `codemeta.json` in Git has no `softwareVersion`. Only the tag gives the version: `cmake/FairMQDist.cmake` writes it into the `codemeta.json` of the tarball and of the release. The CI validates this file. The workflow `validate codemeta` is removed.
 - **Changed**: the workflow `Zenodo` publishes each release on Zenodo with the release tarball and `codemeta.json`. It replaces the GitHub integration of Zenodo, which archived only the GitHub archive "Source code" without the submodules. See [Make a release](/project/contributing/#make-a-release).
+- **Changed**: the CMake script `cmake/FairMQMetaUpdate.cmake` replaces `meta_update.py`. It writes the lists of people in `codemeta.json` and `.zenodo.json` again from `AUTHORS` and `CONTRIBUTORS`: a name removed from these files also goes out of the metadata. See [Authors and contributors](/project/contributing/#authors-and-contributors).
 - **Fixed**: in a Git clone without the tags (for example the fetch of one commit by Spack), the configure step ignored `-DPROJECT_GIT_VERSION` and used `0.0.0.0`.
 
 ## v1.12.0
