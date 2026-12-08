@@ -29,5 +29,16 @@ if(NOT FairMQ_fairmq_FOUND STREQUAL "TRUE")
 endif()
 message(STATUS "FairMQ_PACKAGE_COMPONENTS: ${FairMQ_PACKAGE_COMPONENTS}")
 
+# Optional: check the version, for example of a build from a source tarball
+if(DEFINED EXPECTED_FAIRMQ_GIT_VERSION)
+  string(REGEX MATCH "^[0-9]+(\\.[0-9]+)*" expected_version "${EXPECTED_FAIRMQ_GIT_VERSION}")
+  if(NOT FairMQ_GIT_VERSION STREQUAL EXPECTED_FAIRMQ_GIT_VERSION
+     OR NOT FairMQ_VERSION STREQUAL expected_version)
+    message(FATAL_ERROR "find_package(FairMQ) gives the version ${FairMQ_VERSION} "
+      "(${FairMQ_GIT_VERSION}), expected ${expected_version} (${EXPECTED_FAIRMQ_GIT_VERSION})")
+  endif()
+  message(STATUS "FairMQ version: ${FairMQ_VERSION} (${FairMQ_GIT_VERSION})")
+endif()
+
 add_executable(consumer main.cxx)
 target_link_libraries(consumer PRIVATE FairMQ::FairMQ)
