@@ -30,7 +30,9 @@ With [Spack](https://spack.readthedocs.io/en/latest/getting_started.html):
 spack install fairmq
 ```
 
-From source:
+From the source tarball `FairMQ-<version>.tar.gz` of a
+[release](https://github.com/FairRootGroup/FairMQ/releases), or from a git clone with
+the tags:
 
 ```bash
 git clone https://github.com/FairRootGroup/FairMQ fairmq_source

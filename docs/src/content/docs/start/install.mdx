@@ -23,10 +23,10 @@ The CI of FairMQ builds and tests FairMQ on Linux x86_64 with GCC 12, 14, 15 and
 | [FairCMakeModules](https://github.com/FairRootGroup/FairCMakeModules) | 0.2 | If CMake does not find it, the build uses a bundled copy. |
 | [PicoSHA2](https://github.com/okdshin/PicoSHA2) | — | The build always uses a bundled copy. |
 | [GoogleTest](https://github.com/google/googletest) | — | Only for the tests. The build uses a bundled copy by default. |
-| git | — | CMake reads the version of FairMQ from git and gets the bundled copies with git. |
+| git | — | Only for a build from a git clone. CMake reads the version of FairMQ from git and gets the bundled copies with git. A build from the release tarball does not need git. |
 | LLVM, Clang | 18 (tested: 18, 19, 21, 22, 23) | Only for the tool `fairmq-tidy`. It needs the clang-tidy libraries too. |
 
-The bundled copies are git submodules in the folder `extern/` of the repository. When CMake needs a bundled copy and its folder is empty, CMake runs `git submodule update --init` for it.
+The bundled copies are git submodules in the folder `extern/` of the repository. When CMake needs a bundled copy and its folder is empty, CMake runs `git submodule update --init` for it. The release tarball contains the bundled copies.
 
 ## Install FairMQ
 
@@ -64,7 +64,37 @@ The bundled copies are git submodules in the folder `extern/` of the repository.
 </Steps>
 
 </TabItem>
-<TabItem label="From source">
+<TabItem label="Release tarball">
+
+Each [GitHub release](https://github.com/FairRootGroup/FairMQ/releases) after v1.12.0 has the source tarball `FairMQ-<version>.tar.gz`. The tarball contains the bundled copies and the version. It does not contain the git history. A build from the tarball does not need git or network access.
+
+:::caution[Use the tarball FairMQ-&lt;version&gt;.tar.gz]
+Do not use the archives "Source code (zip)" and "Source code (tar.gz)" that GitHub adds to each release. These archives do not contain the bundled copies and the version.
+:::
+
+<Steps>
+
+1. Download the tarball and its checksum file, and check the checksum. Set `version` to the version of the release, without the `v`:
+
+   ```sh
+   version=<version>
+   curl -LO https://github.com/FairRootGroup/FairMQ/releases/download/v$version/FairMQ-$version.tar.gz
+   curl -LO https://github.com/FairRootGroup/FairMQ/releases/download/v$version/FairMQ-$version.tar.gz.sha256
+   sha256sum -c FairMQ-$version.tar.gz.sha256
+   ```
+
+2. Extract the tarball:
+
+   ```sh
+   tar -xzf FairMQ-$version.tar.gz
+   ```
+
+3. Install the dependencies, then configure, build and install FairMQ as in the tab "From a git clone". Use the folder `FairMQ-<version>` as the source folder.
+
+</Steps>
+
+</TabItem>
+<TabItem label="From a git clone">
 
 <Steps>
 
@@ -220,7 +250,7 @@ The installation directory contains these files:
 
 ## Problems that can occur
 
-- **The version is `0.0.0.0`.** CMake reads the version from `git describe --tags`. A source tree without the git history or without the tags gets the version `0.0.0.0`, and `find_package(FairMQ 1.12)` does not accept it. Build from a full git clone. [Other ways to add FairMQ](/start/cmake/#other-ways-to-add-fairmq) tells what fails with a release archive or `FetchContent`.
+- **The version is `0.0.0.0`.** The configure step shows the warning `FairMQ cannot find its version and uses 0.0.0.0`. The source tree is not the release tarball, and it is not a git clone with the tags. `find_package(FairMQ 1.12)` does not accept the version `0.0.0.0`. Build from the release tarball or from a full git clone. Or give the version with `-DFAIRMQ_GIT_VERSION=<version>`. See [Version](/reference/cmake/#version).
 - **CMake does not find ZeroMQ.** Install the shared library `libzmq.so` and the header `zmq.h`. Give their prefix with `-DZEROMQ_ROOT=<prefix>`.
 - **CMake cannot get a bundled copy.** CMake runs `git submodule update --init`, which needs network access. Clone with `--recurse-submodules` to get all submodules at once.
 - **Shared memory tests fail.** Some tests lock shared memory in RAM with `mlock()`, for example `Region.PreallocateInsideSession.shmem`. If the limit for locked memory is too low, these tests fail. Show the limit with `ulimit -l`. The CI of FairMQ sets the limit to `unlimited` before it runs the tests.
