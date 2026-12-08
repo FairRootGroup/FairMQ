@@ -11,8 +11,8 @@
 cmake_minimum_required(VERSION 3.25...3.31 FATAL_ERROR)
 
 list(PREPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_LIST_DIR}/cmake)
-include(GitHelper)
-get_git_version()
+include(FairMQVersion)
+fairmq_get_version()
 
 project(FairMQ VERSION ${PROJECT_VERSION} LANGUAGES CXX)
 include(FairMQProjectSettings)
@@ -102,7 +102,7 @@ install_cmake_package()
 # Summary ######################################################################
 include(FairMQSummary)
 
-message(STATUS "${BWhite}${PROJECT_NAME}${CR} ${PROJECT_GIT_VERSION} from ${PROJECT_DATE}")
+message(STATUS "${BWhite}${PROJECT_NAME}${CR} ${PROJECT_GIT_VERSION} from ${PROJECT_DATE} (version from ${PROJECT_VERSION_ORIGIN})")
 fair_summary_global_cxx_flags_standard()
 fair_summary_build_types()
 fair_summary_package_dependencies()
