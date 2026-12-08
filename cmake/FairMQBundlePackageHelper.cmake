@@ -8,7 +8,7 @@
 
 include_guard(GLOBAL)
 
-find_package(Git QUIET)
+include(FairMQGit)
 
 # fairmq_init_submodule(<path>)
 #
@@ -21,7 +21,8 @@ function(fairmq_init_submodule path)
     return()
   endif()
 
-  if(GIT_EXECUTABLE AND EXISTS "${PROJECT_SOURCE_DIR}/.git")
+  fairmq_is_git_toplevel(is_git "${PROJECT_SOURCE_DIR}")
+  if(is_git)
     message(STATUS "Checking out submodule ${path}")
     execute_process(
       COMMAND ${GIT_EXECUTABLE} submodule update --init -- ${path}
