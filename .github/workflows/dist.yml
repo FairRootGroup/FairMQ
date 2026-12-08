@@ -1,9 +1,10 @@
 name: Source tarball
 
 # Makes the source tarball FairMQ-<version>.tar.gz with
-# cmake/FairMQDist.cmake and checks a build from it. For a tag v*, it
-# attaches the tarball, its checksum and codemeta.json to a draft release of
-# the tag. A maintainer then publishes the release.
+# cmake/FairMQDist.cmake, checks a build from it and validates its
+# codemeta.json. For a tag v*, it attaches the tarball, its checksum and
+# codemeta.json to a draft release of the tag. A maintainer then publishes
+# the release.
 
 on:
   push:
@@ -71,9 +72,26 @@ jobs:
           sudo prlimit --pid $$ --memlock=unlimited:unlimited
           test/dist/check-dist.sh dist/FairMQ-*.tar.gz
 
+  codemeta:
+    if: github.repository == 'FairRootGroup/FairMQ'
+    needs: make
+    runs-on: ubuntu-latest
+    container:
+      image: gitlab-registry.in2p3.fr/escape2020/wp3/eossr:v1.0
+
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: dist
+
+      # The codemeta.json in git has no version. Validate the file with the
+      # version from the tag, as the tarball and the release have it.
+      - name: Validate codemeta.json of the tarball
+        run: eossr-metadata-validator codemeta.json
+
   release:
     if: github.repository == 'FairRootGroup/FairMQ' && startsWith(github.ref, 'refs/tags/v')
-    needs: [make, check]
+    needs: [make, check, codemeta]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
