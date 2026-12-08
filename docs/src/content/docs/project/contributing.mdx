@@ -331,7 +331,7 @@ The workflows are in [`.github/workflows/`](https://github.com/FairRootGroup/Fai
 | --- | --- | --- |
 | `CI` | Each pull request, each push to `master` and `dev` | The job `build` builds FairMQ with GCC 12, 14, 15 and 16 and the newest dependencies of the Spack environment `test/ci/spack-latest.yaml`. It runs the tests and the install step. It fails when the build includes a deprecated Boost header. The job `minimum` builds and tests with CMake 3.25.0, GCC 12 and the oldest dependencies of `test/ci/spack-minimum.yaml`. The jobs `distro` and `distro-container` build and test FairMQ with the default compiler and the packages of a distribution instead of Spack: GCC 11 on AlmaLinux 9, GCC 12 on Debian 12, GCC 13 on Ubuntu 24.04 arm64, Clang 21 on Ubuntu 26.04, and Apple Clang with Homebrew on macOS (does not block a merge). The job `sanitizers` runs the tests with the address, leak and undefined behavior sanitizers (GCC 14), and with the thread sanitizer (GCC 15). The jobs `tidy-tool-llvm-*` build `fairmq-tidy` with LLVM 18, 19, 21, 22 and 23 and run its tests. The job `static-analysis` builds with `RUN_STATIC_ANALYSIS=ON` and fails on each warning. See [Test matrix](/project/test-matrix/). |
 | `Docs` | Each pull request, each push to `dev`, and a manual start | Builds this site and checks its links. A push to `dev` also publishes the site on GitHub Pages. |
-| `Check AUTHORS and CONTRIBUTORS in metadata` | Changes to `AUTHORS`, `CONTRIBUTORS`, `codemeta.json` or `.zenodo.json` | Runs `meta_update.py` and fails if the metadata files change. |
+| `Check AUTHORS and CONTRIBUTORS in metadata` | Changes to `AUTHORS`, `CONTRIBUTORS`, `codemeta.json` or `.zenodo.json` | Runs `cmake/FairMQMetaUpdate.cmake` and fails if the metadata files change. |
 | `Source tarball` | Each pull request, each push to `master` and `dev`, each tag `v*` | The job `make` makes the tarball `FairMQ-<version>.tar.gz` with `cmake/FairMQDist.cmake` and checks that a second run gives the same bytes. The job `check` builds, tests and installs the tarball with a `git` that always fails (`test/dist/check-dist.sh`). The job `codemeta` validates the `codemeta.json` of the tarball with the eOSSR validator. For a tag, the job `release` attaches the tarball, its checksum and `codemeta.json` to a draft release. See [Source tarball](/reference/cmake/#source-tarball). |
 | `Zenodo` | Each published release, and a manual start | Publishes the release on Zenodo as a new version of [10.5281/zenodo.1689985](https://doi.org/10.5281/zenodo.1689985), with the tarball and `codemeta.json` of the release. See [Make a release](#make-a-release). |
 | `fair-software` | Each push | Measures the compliance with the recommendations of fair-software.eu. |
@@ -387,11 +387,13 @@ The file [`AUTHORS`](https://github.com/FairRootGroup/FairMQ/blob/dev/AUTHORS) l
 Family name, Given name <e-mail> [https://orcid.org/0000-0000-0000-0000]
 ```
 
-The files `codemeta.json` and `.zenodo.json` contain the same names. After you change `AUTHORS` or `CONTRIBUTORS`, update them with the script in the repository root:
+The files `codemeta.json` and `.zenodo.json` contain the same names. After you change `AUTHORS` or `CONTRIBUTORS`, update them with the CMake script in the repository root:
 
 ```sh
-python3 meta_update.py
+cmake -P cmake/FairMQMetaUpdate.cmake
 ```
+
+The script writes the lists of people in the two files again from `AUTHORS` and `CONTRIBUTORS`. Thus a name that you remove from `AUTHORS` or `CONTRIBUTORS` also goes out of the metadata. Do not edit the lists in the JSON files.
 
 Commit the changed metadata files together with your change. The CI workflow `Check AUTHORS and CONTRIBUTORS in metadata` fails if they do not agree. [License and citation](/project/license/) tells how the project uses these names.
 

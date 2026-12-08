@@ -24,6 +24,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Try updating metadata
-        run: python meta_update.py
+        run: cmake -P cmake/FairMQMetaUpdate.cmake
       - name: Check for Updates
         run: git diff --exit-code
