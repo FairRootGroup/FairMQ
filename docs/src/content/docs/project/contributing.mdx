@@ -333,10 +333,40 @@ The workflows are in [`.github/workflows/`](https://github.com/FairRootGroup/Fai
 | `Docs` | Each pull request, each push to `dev`, and a manual start | Builds this site and checks its links. A push to `dev` also publishes the site on GitHub Pages. |
 | `Check AUTHORS and CONTRIBUTORS in metadata` | Changes to `AUTHORS`, `CONTRIBUTORS`, `codemeta.json` or `.zenodo.json` | Runs `meta_update.py` and fails if the metadata files change. |
 | `Source tarball` | Each pull request, each push to `master` and `dev`, each tag `v*` | The job `make` makes the tarball `FairMQ-<version>.tar.gz` with `cmake/FairMQDist.cmake` and checks that a second run gives the same bytes. The job `check` builds, tests and installs the tarball with a `git` that always fails (`test/dist/check-dist.sh`). The job `codemeta` validates the `codemeta.json` of the tarball with the eOSSR validator. For a tag, the job `release` attaches the tarball, its checksum and `codemeta.json` to a draft release. See [Source tarball](/reference/cmake/#source-tarball). |
+| `Zenodo` | Each published release, and a manual start | Publishes the release on Zenodo as a new version of [10.5281/zenodo.1689985](https://doi.org/10.5281/zenodo.1689985), with the tarball and `codemeta.json` of the release. See [Make a release](#make-a-release). |
 | `fair-software` | Each push | Measures the compliance with the recommendations of fair-software.eu. |
 | `Spack Buildcache` | Each week, a manual start, and a push to `dev` or `master` that changes the Spack files of the CI | Builds the dependencies of the CI and stores them in a Spack build cache. |
 
 The CI gets its dependencies from the Spack environments in `test/ci/`. The Spack repository `test/ci/spack_repo/fairmq_ci` adds packages and versions that Spack does not have yet: Boost 1.92.0 and a libstdc++ for the thread sanitizer. The environments `latest` and `tsan` do not pin a Boost version, thus they get the newest Boost of this repository. Dependabot updates the GitHub Actions, the Git submodules and the npm packages of the documentation each month, with pull requests to `dev`.
+
+## Make a release
+
+Only the tag gives the version of a release. No file in the repository contains the version.
+
+<Steps>
+
+1. Make a signed tag on `dev` and push it:
+
+   ```sh
+   git tag -s v<version> -m v<version>
+   git push origin v<version>
+   ```
+
+2. The workflow `Source tarball` makes `FairMQ-<version>.tar.gz`, checks it, and attaches it, its checksum and `codemeta.json` to a draft release of the tag.
+
+3. Write the release notes in the draft, and publish the release.
+
+4. The workflow `Zenodo` uploads the tarball and `codemeta.json` to Zenodo and publishes the new version. Zenodo gives the new version its own DOI.
+
+</Steps>
+
+Do the setup below one time:
+
+- In the repository settings, enable **Immutable releases**. GitHub then makes a release attestation for each release, and nobody can change the assets after the publication. Check an asset with `gh release verify-asset v<version> FairMQ-<version>.tar.gz`.
+- In the Zenodo GitHub settings, switch off the integration for FairMQ. If you do not, each release gets two records on Zenodo.
+- Make a token on zenodo.org with the scopes `deposit:write` and `deposit:actions`, and save it as the repository secret `ZENODO_TOKEN`. The account must own the record 10.5281/zenodo.1689985.
+- Before the first publication with the workflow, do a dry run after step 2: in the tab **Actions**, start the workflow `Zenodo` by hand on `master` with the tag, and keep `sandbox` and `publish` off. The workflow makes a draft of the new version on zenodo.org with the files and the metadata, and publishes nothing. Check the draft on Zenodo, then discard it. A manual start needs the workflow on `master`.
+- Optional: to test on sandbox.zenodo.org, make a record and a token there (secret `ZENODO_SANDBOX_TOKEN`), and start the workflow with `sandbox` on and the record id of the sandbox record.
 
 ## Report a problem
 

@@ -1,0 +1,88 @@
+name: Zenodo
+
+# Publishes a release on Zenodo as a new version of the concept record
+# 10.5281/zenodo.1689985, with the source tarball and codemeta.json of the
+# GitHub release. Replaces the GitHub integration of Zenodo, which archives
+# only the "Source code" zip. Switch the integration off for this repository,
+# else each release gets two records.
+#
+# - release published: production, publishes the new version
+# - manual start: select the tag; default is a draft on zenodo.org and no
+#   publication (a dry run: check the draft on Zenodo, then discard it)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, for example v1.13.0'
+        required: true
+      sandbox:
+        description: 'Use sandbox.zenodo.org (needs ZENODO_SANDBOX_TOKEN)'
+        type: boolean
+        default: false
+      concept:
+        description: 'Concept record id (the sandbox has its own)'
+        required: true
+        default: '1689985'
+      publish:
+        description: 'Publish the new version (cannot be undone)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: zenodo
+  cancel-in-progress: false
+
+jobs:
+  zenodo:
+    if: github.repository == 'FairRootGroup/FairMQ'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      SANDBOX: ${{ github.event_name == 'workflow_dispatch' && inputs.sandbox }}
+      CONCEPT: ${{ inputs.concept || '1689985' }}
+      PUBLISH: ${{ github.event_name == 'release' || inputs.publish }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Download the release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --dir release \
+            --pattern 'FairMQ-*.tar.gz' --pattern 'FairMQ-*.tar.gz.sha256' \
+            --pattern codemeta.json
+          (cd release && sha256sum -c FairMQ-*.tar.gz.sha256)
+          # The release attestation exists only for an immutable release
+          for f in release/FairMQ-*.tar.gz release/codemeta.json; do
+            gh release verify-asset "$TAG" "$f" \
+              || echo "::warning::No release attestation for $f. Is the release immutable?"
+          done
+
+      - name: Upload to Zenodo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZENODO_TOKEN: ${{ env.SANDBOX == 'true' && secrets.ZENODO_SANDBOX_TOKEN || secrets.ZENODO_TOKEN }}
+        run: |
+          tarball=$(ls release/FairMQ-*.tar.gz)
+          name=$(basename "$tarball" .tar.gz)
+          tar -xzOf "$tarball" "$name/.zenodo.json" > zenodo.json
+          api=https://zenodo.org/api
+          if [ "$SANDBOX" = true ]; then api=https://sandbox.zenodo.org/api; fi
+          # A draft release has no publication date yet: use today
+          date=$(gh release view "$TAG" --json publishedAt --jq '.publishedAt // ""')
+          date=${date:0:10}
+          if [ -z "$date" ]; then date=$(date -u +%F); fi
+          .github/scripts/zenodo-upload.sh \
+            --api "$api" --concept "$CONCEPT" --zenodo-json zenodo.json \
+            --version "${name#FairMQ-}" --tag "$TAG" --date "$date" \
+            $( [ "$PUBLISH" = true ] || echo --no-publish ) \
+            "$tarball" release/codemeta.json
