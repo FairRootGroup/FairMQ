@@ -143,7 +143,7 @@ After `find_package(FairMQ)`, these variables are set:
 | Variable | Value |
 | --- | --- |
 | `FairMQ_VERSION` | The version, for example `1.12.0`. |
-| `FairMQ_GIT_VERSION` | The output of `git describe --tags --dirty --match "v*"` at build time, without the `v`. For example `1.12.0`, or `1.12.0-4-g1a2b3c4` for a commit after the tag. |
+| `FairMQ_GIT_VERSION` | The [Git version](/reference/cmake/#version) at build time, without the `v`: the output of `git describe --tags --dirty --match "v*"`, or the version in the release tarball. For example `1.12.0`, or `1.12.0-4-g1a2b3c4` for a commit after the tag. |
 | `FairMQ_GIT_DATE` | The date of the last commit at build time (`git log -1 --format=%cd`). The value is a CMake list: CMake splits the date at the spaces. |
 | `FairMQ_VERSION_HOTFIX` | Empty for a version with three numbers, for example `1.12.0`. |
 | `FairMQ_PREFIX` | The installation prefix. |
@@ -216,7 +216,7 @@ The recommended way is the one on this page: build FairMQ, install it, and find 
 | `find_package(FairMQ)` of an installation | Yes | The installation contains the targets file. |
 | `find_package(FairMQ)` of a build tree | No | The build tree has no targets file. See [The build tree](#the-build-tree). |
 | `add_subdirectory()` of a FairMQ source tree | Yes | The target `FairMQ::FairMQ` exists in the build. See [add_subdirectory() and FetchContent](#add_subdirectory-and-fetchcontent). |
-| `FetchContent` | Not tested | `FetchContent_MakeAvailable()` calls `add_subdirectory()`. A source archive has no Git metadata. See [add_subdirectory() and FetchContent](#add_subdirectory-and-fetchcontent). |
+| `FetchContent` of the release tarball | Yes | `FetchContent_MakeAvailable()` calls `add_subdirectory()`. The release tarball contains the version and the bundled copies. See [add_subdirectory() and FetchContent](#add_subdirectory-and-fetchcontent). |
 | `ExternalProject_Add()` | Yes, in two steps | FairMQ is the top-level project of its own CMake run. See [ExternalProject](#externalproject). |
 
 ### The build tree
@@ -229,12 +229,21 @@ If `FairMQ_DIR` or `CMAKE_PREFIX_PATH` points to a build directory, `find_packag
 
 The CMake code of FairMQ uses `PROJECT_SOURCE_DIR` and `PROJECT_BINARY_DIR` for its own source and build directories. Thus `add_subdirectory(fairmq)` works. The build has the target `FairMQ::FairMQ` as an alias of the library target `FairMQ`. FairMQ finds its dependencies with `find_package()`, so give their prefixes in `CMAKE_PREFIX_PATH`.
 
-Some things still depend on the Git repository of FairMQ:
+Use the release tarball `FairMQ-<version>.tar.gz` (see [Install](/start/install/)). It contains the version and the bundled copies:
 
-- `cmake/GitHelper.cmake` reads the version with `git describe` in the directory of the FairMQ `CMakeLists.txt`, and only if it has a `.git` entry. Without it, the version is `0.0.0.0`.
-- The bundled copies of GoogleTest, PicoSHA2 and FairCMakeModules are Git submodules. A source archive from GitHub has no `.git` folder and the folders in `extern/` are empty. If FairCMakeModules is not installed, the configure step stops with the error `The bundled package in extern/FairCMakeModules is missing`. Use a Git clone with the tags (see [Install](/start/install/#problems-that-can-occur)) and its submodules.
+```cmake title="CMakeLists.txt"
+include(FetchContent)
+FetchContent_Declare(FairMQ
+  URL https://github.com/FairRootGroup/FairMQ/releases/download/v<version>/FairMQ-<version>.tar.gz
+  URL_HASH SHA256=<the checksum from FairMQ-<version>.tar.gz.sha256>
+)
+FetchContent_MakeAvailable(FairMQ)
+```
 
-`FetchContent_MakeAvailable(FairMQ)` adds the downloaded source with `add_subdirectory()`. For a Git clone, use `GIT_SUBMODULES`. The FairMQ project did not test `FetchContent`.
+A Git clone also works, but it must have the tags and the submodules. Other source archives do not work:
+
+- The archives "Source code" that GitHub adds to each release have no `.git` folder and no version. The version is then `0.0.0.0` (see [Version](/reference/cmake/#version)).
+- These archives also have empty folders in `extern/` for the bundled copies of GoogleTest, PicoSHA2 and FairCMakeModules. If FairCMakeModules is not installed, the configure step stops with the error `The bundled package in extern/FairCMakeModules is missing`.
 
 ### ExternalProject
 
@@ -256,7 +265,7 @@ The installation exists only after the build step. `find_package()` runs at conf
 ## Problems that can occur
 
 - **`Could not find a package configuration file provided by "FairMQ"`.** CMake does not find the installation. Give the installation prefix with `CMAKE_PREFIX_PATH`, or the package folder with `FairMQ_DIR`.
-- **`Could not find a configuration file for package "FairMQ" that is compatible with requested version`.** The installed version is older than the version in `find_package()`. The message shows each package that CMake found, with its version. The version `0.0.0.0` comes from a FairMQ build without the git tags (see [Install](/start/install/#problems-that-can-occur)).
+- **`Could not find a configuration file for package "FairMQ" that is compatible with requested version`.** The installed version is older than the version in `find_package()`. The message shows each package that CMake found, with its version. The version `0.0.0.0` comes from a FairMQ build without a version source (see [Install](/start/install/#problems-that-can-occur)).
 - **`The link interface of target "FairMQ::FairMQ" contains: … but the target was not found.`** Your project did not find the dependencies of FairMQ. The message names a target of a dependency, for example `FairLogger::FairLogger`. Add the loop over `FairMQ_PACKAGE_DEPENDENCIES` after `find_package(FairMQ)`.
 - **CMake does not find a dependency in the loop.** Add the installation prefix of the dependency to `CMAKE_PREFIX_PATH`.
 - **`include could not find requested file:` with the path of `FairMQTargets.cmake`.** `FairMQ_DIR` or `CMAKE_PREFIX_PATH` points to a build directory of FairMQ. Give the installation prefix. See [The build tree](#the-build-tree).

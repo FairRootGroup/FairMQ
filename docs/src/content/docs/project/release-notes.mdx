@@ -31,7 +31,12 @@ The segments and the regions are objects of Boost.Interprocess. Their layout in 
 
 ## Unreleased on dev
 
-The branch `dev` has no changes after v1.12.0. [All changes](https://github.com/FairRootGroup/FairMQ/compare/v1.12.0...dev).
+[All changes](https://github.com/FairRootGroup/FairMQ/compare/v1.12.0...dev).
+
+- **New**: each release has the source tarball `FairMQ-<version>.tar.gz`. It contains the bundled copies and the version, and no Git history. A build from it does not need Git or network access. In a Git clone, the target `dist` and the script `cmake/FairMQDist.cmake` make the tarball. The CI workflow `dist.yml` builds and tests the tarball without Git and attaches it to the release. See [Install](/start/install/) and [Source tarball](/reference/cmake/#source-tarball).
+- **New**: the cache variables `FAIRMQ_GIT_VERSION` and `FAIRMQ_GIT_DATE` give the version when no other source gives one, for example `-DFAIRMQ_GIT_VERSION=<version>`. See [Version](/reference/cmake/#version).
+- **Changed**: without a version source, the configure step shows a warning. It still uses the version `0.0.0.0`. The summary of the configure step shows the source of the version. `cmake/FairMQVersion.cmake` replaces `cmake/GitHelper.cmake`. CMake asks `git rev-parse --show-toplevel` whether the source folder is a Git checkout. Before, it checked for a `.git` entry.
+- **Fixed**: in a Git clone without the tags (for example the fetch of one commit by Spack), the configure step ignored `-DPROJECT_GIT_VERSION` and used `0.0.0.0`.
 
 ## v1.12.0
 

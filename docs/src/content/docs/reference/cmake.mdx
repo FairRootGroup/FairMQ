@@ -79,11 +79,37 @@ To find a package in a location that is not standard, add its prefix to `CMAKE_P
 
 ## Version
 
-[`cmake/GitHelper.cmake`](https://github.com/FairRootGroup/FairMQ/blob/dev/cmake/GitHelper.cmake) reads the version from Git with `git describe --tags --dirty --match "v*"`. For example, the tag description `v1.12.0-4-g1a2b3c4` gives the Git version `1.12.0-4-g1a2b3c4` and the project version `1.12.0`.
+[`cmake/FairMQVersion.cmake`](https://github.com/FairRootGroup/FairMQ/blob/dev/cmake/FairMQVersion.cmake) gets the Git version and the commit date before `project()`. It uses the first of these sources that gives a version:
 
-:::caution[Build from a Git checkout with the tags]
-Without `.git`, or without the tags, the version is `0.0.0.0`. The library, the package directory and the package version then use `0.0.0.0`, and a request such as `find_package(FairMQ 1.12)` does not find the package.
+| Order | Source | Where it applies |
+| --- | --- | --- |
+| 1 | The file `cmake/FairMQDistInfo.cmake` | Only in the release tarball. `cmake/FairMQDist.cmake` writes this file. |
+| 2 | `git describe --tags --dirty --match "v*"` | In a Git clone with the tags, also a linked work tree (`git worktree`). `git rev-parse --show-toplevel` must give the source folder. |
+| 3 | The cache variables `FAIRMQ_GIT_VERSION` and `FAIRMQ_GIT_DATE` | You give them, for example `-DFAIRMQ_GIT_VERSION=1.12.0`. For compatibility, a top-level build also reads `PROJECT_GIT_VERSION` and `PROJECT_GIT_DATE`. |
+| 4 | The version `0.0.0.0`, with a warning | No other source gave a version. |
+
+For example, the tag description `v1.12.0-4-g1a2b3c4` gives the Git version `1.12.0-4-g1a2b3c4` and the project version `1.12.0`. The configure step shows the version and its source, for example `FairMQ 1.12.0 from Mon Dec 7 16:53:17 2026 +0100 (version from git describe)`.
+
+:::caution[The version 0.0.0.0]
+The library, the package directory and the package version then use `0.0.0.0`, and a request such as `find_package(FairMQ 1.12)` does not find the package. A Git clone without the tags (for example a shallow clone) and the archives "Source code" of GitHub get this version.
 :::
+
+### Source tarball
+
+In a Git clone, the target `dist` writes the source tarball `FairMQ-<version>.tar.gz` and its checksum file `FairMQ-<version>.tar.gz.sha256` to the build folder. The target runs the CMake script [`cmake/FairMQDist.cmake`](https://github.com/FairRootGroup/FairMQ/blob/dev/cmake/FairMQDist.cmake), which needs Git 2.40 or later. You can also run `cmake -DOUTDIR=<folder> -P cmake/FairMQDist.cmake` directly.
+
+```sh
+cmake --build fairmq_build --target dist
+```
+
+The tarball contains:
+
+- The files of the commit, from `git archive`. It does not contain the Git history.
+- The files of each submodule, at the commit that FairMQ records.
+- `cmake/FairMQDistInfo.cmake` with the Git version, the commit date and the commit hash.
+- `codemeta.json` and `.zenodo.json` with the version.
+
+The same commit always gives the same tarball, byte for byte. For a tag `v*`, the CI workflow `dist.yml` makes the tarball, builds and tests it without Git, and attaches it to a draft release of the tag.
 
 The configure step writes the header `fairmq/Version.h` from `fairmq/Version.h.in`. The install step copies it to `include/fairmq/`.
 
