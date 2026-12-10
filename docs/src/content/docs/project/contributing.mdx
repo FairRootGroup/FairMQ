@@ -335,9 +335,46 @@ The workflows are in [`.github/workflows/`](https://github.com/FairRootGroup/Fai
 | `Source tarball` | Each pull request, each push to `master` and `dev`, each tag `v*` | The job `make` makes the tarball `FairMQ-<version>.tar.gz` with `cmake/FairMQDist.cmake` and checks that a second run gives the same bytes. The job `check` builds, tests and installs the tarball with a `git` that always fails (`test/dist/check-dist.sh`). The job `codemeta` validates the `codemeta.json` of the tarball with the eOSSR validator. For a tag, the job `release` attaches the tarball, its checksum and `codemeta.json` to a draft release. See [Source tarball](/reference/cmake/#source-tarball). |
 | `Zenodo` | Each published release, and a manual start | Publishes the release on Zenodo as a new version of [10.5281/zenodo.1689985](https://doi.org/10.5281/zenodo.1689985), with the tarball and `codemeta.json` of the release. See [Make a release](#make-a-release). |
 | `fair-software` | Each push | Measures the compliance with the recommendations of fair-software.eu. |
-| `Spack Buildcache` | Each week, a manual start, and a push to `dev` or `master` that changes the Spack files of the CI | Builds the dependencies of the CI and stores them in a Spack build cache. |
+| `Spack Buildcache` | Each week, a manual start, and a push to `dev` or `master` that changes the Spack files of the CI | Builds the dependencies of the CI and stores them in a Spack build cache. See [Bump the Spack pins](#bump-the-spack-pins). |
 
 The CI gets its dependencies from the Spack environments in `test/ci/`. The Spack repository `test/ci/spack_repo/fairmq_ci` adds packages and versions that Spack does not have yet: Boost 1.92.0 and a libstdc++ for the thread sanitizer. The environments `latest` and `tsan` do not pin a Boost version, thus they get the newest Boost of this repository. Dependabot updates the GitHub Actions, the Git submodules and the npm packages of the documentation each month, with pull requests to `dev`.
+
+### Bump the Spack pins
+
+The action [`.github/actions/spack`](https://github.com/FairRootGroup/FairMQ/blob/dev/.github/actions/spack/action.yml) pins Spack (`spack_ref`) and the Spack package repository (`packages_ref`) to one commit each. The CI and the workflow `Spack Buildcache` use this action. Thus the hashes of the dependencies stay the same, and the CI gets them from the build cache. Without a pin, the hashes change each time Spack `develop` moves, and each CI job builds approximately 45 packages from source.
+
+Dependabot does not update the pins. Bump them when the CI needs a newer package, for example a new GCC or Boost. Bump both pins together.
+
+<Steps>
+
+1. Make a branch from `dev`, and set both pins to the current `develop` of Spack:
+
+   ```sh
+   action=.github/actions/spack/action.yml
+   spack=$(git ls-remote https://github.com/spack/spack refs/heads/develop | cut -f1)
+   packages=$(git ls-remote https://github.com/spack/spack-packages refs/heads/develop | cut -f1)
+   sed -E -i.bak \
+     -e "s/^([[:space:]]*spack_ref:).*/\1 ${spack}/" \
+     -e "s/^([[:space:]]*packages_ref:).*/\1 ${packages}/" \
+     "$action" && rm "$action.bak"
+   git diff "$action"
+   git commit -m "ci: bump the Spack pins" "$action"
+   ```
+
+2. Push the branch, and fill the build cache for the new pins before you open the pull request:
+
+   ```sh
+   git push origin HEAD
+   gh workflow run buildcache.yml --ref "$(git branch --show-current)"
+   ```
+
+3. When the workflow `Spack Buildcache` is green, open the pull request to `dev`. Its CI then gets the dependencies from the cache.
+
+</Steps>
+
+:::note
+The weekly run of `Spack Buildcache` uses the files of `master`. The pins of `master` change only when `dev` is merged into `master`.
+:::
 
 ## Make a release
 
