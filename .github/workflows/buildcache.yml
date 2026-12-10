@@ -43,7 +43,6 @@ jobs:
         with:
           gcc: ${{ matrix.gcc }}
           env: ${{ matrix.env }}
-          fresh: 'true'
           push-gcc: 'true'
           push-token: ${{ secrets.GITHUB_TOKEN }}
 
