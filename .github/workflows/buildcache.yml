@@ -11,6 +11,7 @@ on:
       - 'test/ci/spack_repo/**'
       - '.github/workflows/buildcache.yml'
       - '.github/actions/setup-deps/**'
+      - '.github/actions/spack/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -70,9 +71,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup spack
-        uses: spack/setup-spack@v3
-        with:
-          color: true
+        uses: ./.github/actions/spack
 
       - name: Update buildcache index
         shell: spack-bash {0}

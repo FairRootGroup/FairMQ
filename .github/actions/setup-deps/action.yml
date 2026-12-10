@@ -24,10 +24,7 @@ runs:
   # so we use ::group:: to make them visible.
   steps:
     - name: Setup spack
-      uses: spack/setup-spack@v3
-      with:
-        color: true
-        buildcache: true
+      uses: ./.github/actions/spack
 
     - name: Find system compiler
       shell: spack-bash {0}
