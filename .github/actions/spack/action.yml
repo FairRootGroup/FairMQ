@@ -1,0 +1,30 @@
+name: Setup Spack
+description: Set up Spack and the Spack package repository at pinned commits
+
+# The CI and the workflow Spack Buildcache use this action, so both see the
+# same package hashes. With an unpinned develop, the hashes change each time
+# Spack moves, and the CI builds all dependencies from source.
+#
+# Bump both pins together. docs/src/content/docs/project/contributing.mdx
+# ("Bump the Spack pins") has a snippet that sets them to the current develop.
+
+runs:
+  using: composite
+  steps:
+    - name: Setup spack
+      uses: spack/setup-spack@v3
+      with:
+        color: true
+        buildcache: true
+        spack_ref: 1e5dbf21fefede4a83b3d990a0639bd0e62bb23d
+        packages_ref: 852af93548689ecc6a27fe971c923e68eb613e81
+
+    # Concretize all packages for the same generic target. Without this,
+    # packages outside an environment with an explicit target (for example
+    # the build dependencies of GCC) get the microarchitecture of the runner
+    # (x86_64_v4 on AMD EPYC, sapphirerapids on Intel Xeon). Their hashes,
+    # and the hashes of all packages built with that GCC, then depend on the
+    # runner, and the build cache misses.
+    - name: Require a generic target
+      shell: spack-bash {0}
+      run: spack config --scope site add "packages:all:require:'target=x86_64_v3'"
