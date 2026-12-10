@@ -8,9 +8,6 @@ inputs:
   env:
     description: 'Spack environment name (latest, minimum, tsan)'
     default: 'latest'
-  fresh:
-    description: 'Use fresh concretization'
-    default: 'false'
   push-gcc:
     description: 'Push the freshly-built gcc node to the buildcache (buildcache workflow only)'
     default: 'false'
@@ -47,7 +44,7 @@ runs:
         GITHUB_TOKEN: ${{ inputs.push-token }}
       run: |
         echo "::group::Install GCC"
-        spack install ${{ inputs.fresh == 'true' && '--fresh' || '' }} gcc@${{ inputs.gcc }} target=x86_64_v3
+        spack install --fresh gcc@${{ inputs.gcc }} target=x86_64_v3
         gcc_hash=$(spack find --json gcc@${{ inputs.gcc }} target=x86_64_v3 | jq -r 'sort_by(.version | split(".") | map(tonumber)) | last | .hash')
         if [ "${{ inputs.push-gcc }}" = "true" ]; then
           # Push the gcc node now, BEFORE `spack compiler find` registers it as an
@@ -73,6 +70,11 @@ runs:
         # not as a dependency of all packages (packages:all:require:%gcc@N)
         spack -e fairmq config add "packages:c:require:'gcc@${{ inputs.gcc }}'"
         spack -e fairmq config add "packages:cxx:require:'gcc@${{ inputs.gcc }}'"
-        spack -e fairmq install --fail-fast ${{ inputs.fresh == 'true' && '--fresh' || '' }}
+        # --fresh: concretize without reuse, as the workflow Spack Buildcache
+        # does. With the pinned Spack (.github/actions/spack) both get the
+        # same hashes, and each package comes from the build cache. With
+        # reuse, the solver mixes in packages of the other environments in
+        # the cache, for example Boost 1.74 of the environment minimum.
+        spack -e fairmq install --fail-fast --fresh
         spack env activate --sh fairmq | grep '^export ' | sed 's/^export //;s/;$//' >> $GITHUB_ENV
         echo "::endgroup::"
