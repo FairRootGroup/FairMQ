@@ -61,6 +61,12 @@
     },
     {
       "@type": "Person",
+      "givenName": "Junhao",
+      "familyName": "Chen",
+      "email": "yisuanwang@gmail.com"
+    },
+    {
+      "@type": "Person",
       "givenName": "Giulio",
       "familyName": "Eulisse"
     },
