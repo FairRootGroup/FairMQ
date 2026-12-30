@@ -15,7 +15,9 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -119,5 +121,51 @@ TEST(Monitor, GetDebugInfo)
     EXPECT_EQ(sizes, (vector<size_t>{100, 200}));
 }
 #endif
+
+TEST(ShmemMutex, ManagedAndUnmanagedZeroAndMlock)
+{
+    ProgOptions config;
+    auto const session = ShmConfig(config, false);
+    config.SetProperty<size_t>("shm-segment-size", 16384);
+    config.SetProperty<bool>("shm-mlock-segment-on-creation", true);
+    config.SetProperty<bool>("shm-zero-segment-on-creation", true);
+
+    auto factory = TransportFactory::CreateTransportFactory("shmem", tools::Uuid(), &config);
+
+    RegionConfig rCfg;
+    rCfg.lock = true;
+    rCfg.zero = true;
+    constexpr size_t regionSize = 4096;
+    auto region = factory->CreateUnmanagedRegion(regionSize, [](void*, size_t, void*) {}, rCfg);
+    ASSERT_NE(region, nullptr);
+    ASSERT_EQ(region->GetSize(), regionSize);
+
+    array<char, regionSize> expectedZeros{};
+    EXPECT_EQ(std::memcmp(expectedZeros.data(), region->GetData(), regionSize), 0);
+    EXPECT_TRUE(shmem::Monitor::RegionIsPresent(session, region->GetId()));
+
+    auto const infos = factory->GetRegionInfo();
+    auto const foundRegion = std::any_of(infos.begin(), infos.end(), [&](const RegionInfo& info) {
+        return !info.managed && info.id == region->GetId() && info.event == RegionEvent::created;
+    });
+    EXPECT_TRUE(foundRegion);
+
+    region.reset();
+    factory.reset();
+    EXPECT_FALSE(shmem::Monitor::SegmentIsPresent(session, 0));
+}
+
+TEST(ShmemMutex, ConcurrentStartMonitor)
+{
+    ProgOptions config;
+    test::Configure(config);
+    config.SetProperty<size_t>("shm-segment-size", 16384);
+    config.SetProperty<bool>("shm-monitor", true);
+
+    auto factory1 = TransportFactory::CreateTransportFactory("shmem", tools::Uuid(), &config);
+    auto factory2 = TransportFactory::CreateTransportFactory("shmem", tools::Uuid(), &config);
+    ASSERT_NE(factory1, nullptr);
+    ASSERT_NE(factory2, nullptr);
+}
 
 } // namespace
