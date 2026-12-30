@@ -19,11 +19,13 @@
 
 #include <fairlogger/Logger.h>
 
+#include <boost/date_time/posix_time/posix_time_types.hpp>
 #include <boost/interprocess/ipc/message_queue.hpp>
 #include <boost/interprocess/managed_shared_memory.hpp>
 #include <boost/interprocess/sync/interprocess_condition.hpp>
 #include <boost/interprocess/sync/interprocess_mutex.hpp>
 #include <boost/interprocess/sync/named_mutex.hpp>
+#include <boost/interprocess/sync/scoped_lock.hpp>
 
 #include <algorithm> // max
 #include <atomic>
@@ -80,6 +82,7 @@ class Manager
         , fBadAllocAttemptIntervalInMs(config ? config->GetProperty<int>("bad-alloc-attempt-interval", 50) : 50)
         , fNoCleanup(config ? config->GetProperty<bool>("shm-no-cleanup", false) : false)
         , fMetadataMsgSize(config ? config->GetProperty<std::size_t>("shm-metadata-msg-size", 0) : 0)
+        , fShmMutexTimeout(config ? config->GetProperty<unsigned int>("shm-mutex-timeout", kDefaultShmMutexTimeoutMs) : kDefaultShmMutexTimeoutMs)
     {
         using namespace boost::interprocess;
 
@@ -453,11 +456,17 @@ class Manager
 
         if (region->RemoveOnDestruction()) {
             try {
-                boost::interprocess::scoped_lock<boost::interprocess::interprocess_mutex> shmLock(*fShmMtx);
-                fShmRegions->at(id).fDestroyed = true;
-                (fEventCounter->fCount)++;
-            } catch (std::out_of_range& oor) {
-                LOG(debug) << "RemoveRegion() could not locate region info with id '" << id << "'";
+                auto shmLock = TryTimedShmLock();
+                if (shmLock.owns()) {
+                    try {
+                        fShmRegions->at(id).fDestroyed = true;
+                        (fEventCounter->fCount)++;
+                    } catch (std::out_of_range& oor) {
+                        LOG(debug) << "RemoveRegion() could not locate region info with id '" << id << "'";
+                    }
+                } else {
+                    LOG(error) << kShmMutexTimeoutMsg;
+                }
             } catch (const boost::interprocess::interprocess_exception& e) {
                 LOG(error) << "RemoveRegion() could not acquire session mutex: " << e.what();
             }
@@ -482,7 +491,11 @@ class Manager
         std::map<uint64_t, RegionConfig> regionCfgs;
 
         {
-            boost::interprocess::scoped_lock<boost::interprocess::interprocess_mutex> shmLock(*fShmMtx);
+            auto shmLock = TryTimedShmLock();
+            if (!shmLock.owns()) {
+                LOG(error) << kShmMutexTimeoutMsg;
+                return result;
+            }
 
             for (const auto& [segmentId, segmentInfo] : *fShmSegments) {
                 // make sure any segments in the session are found
@@ -795,7 +808,11 @@ class Manager
 
         bool lastRemoved = false;
         try {
-            boost::interprocess::scoped_lock<interprocess_mutex> lock(*fShmMtx);
+            auto lock = TryTimedShmLock();
+            if (!lock.owns()) {
+                LOG(error) << kShmMutexTimeoutMsg;
+                return;
+            }
 
             (fDeviceCounter->fCount)--;
 
@@ -853,6 +870,17 @@ class Manager
     }
 
   private:
+    static constexpr const char* kShmMutexTimeoutMsg =
+        "The session memory is locked by a stopped process. Run `fairmq-shmmonitor --cleanup`.";
+    static constexpr unsigned int kDefaultShmMutexTimeoutMs = 5000;
+
+    boost::interprocess::scoped_lock<boost::interprocess::interprocess_mutex> TryTimedShmLock()
+    {
+        auto const lockUntil = boost::posix_time::microsec_clock::universal_time()
+                               + boost::posix_time::milliseconds(fShmMutexTimeout.count());
+        return boost::interprocess::scoped_lock<boost::interprocess::interprocess_mutex>(*fShmMtx, lockUntil);
+    }
+
     uint64_t fShmId64;
     std::string fShmId;
     uint16_t fSegmentId;
@@ -900,6 +928,7 @@ class Manager
     bool fNoCleanup;
 
     std::size_t fMetadataMsgSize;
+    std::chrono::milliseconds fShmMutexTimeout;
 };
 
 } // namespace fair::mq::shmem
