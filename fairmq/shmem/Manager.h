@@ -450,12 +450,14 @@ class Manager
         region->StopAcks();
 
         if (region->RemoveOnDestruction()) {
-            boost::interprocess::scoped_lock<boost::interprocess::interprocess_mutex> shmLock(*fShmMtx);
             try {
+                boost::interprocess::scoped_lock<boost::interprocess::interprocess_mutex> shmLock(*fShmMtx);
                 fShmRegions->at(id).fDestroyed = true;
                 (fEventCounter->fCount)++;
             } catch (std::out_of_range& oor) {
                 LOG(debug) << "RemoveRegion() could not locate region info with id '" << id << "'";
+            } catch (const boost::interprocess::interprocess_exception& e) {
+                LOG(error) << "RemoveRegion() could not acquire session mutex: " << e.what();
             }
         }
 
@@ -585,30 +587,34 @@ class Manager
 
         while (fRegionEventsSubscriptionActive) {
             if (fNumObservedEvents != fEventCounter->fCount) {
-                auto infos = GetRegionInfo();
+                try {
+                    auto infos = GetRegionInfo();
 
-                for (const auto& i : infos) {
-                    auto el = fObservedRegionEvents.find({i.id, i.managed});
-                    if (el == fObservedRegionEvents.end()) { // if event id has not been observed
-                        fObservedRegionEvents.emplace(std::make_pair(i.id, i.managed), i.event);
-                        // if a region has been created and destroyed rapidly, we could see 'destroyed' without ever seeing 'created'
-                        // TODO: do we care to show 'created' events if we know region is already destroyed?
-                        if (i.event == RegionEvent::created) {
-                            fRegionEventCallback(i);
-                            ++fNumObservedEvents;
-                        } else {
-                            fNumObservedEvents += 2;
-                        }
-                    } else { // if event id has been observed (expected - there are two events per id - created & destroyed)
-                        // fire a callback if we have observed 'created' event and incoming is 'destroyed'
-                        if (el->second == RegionEvent::created && i.event == RegionEvent::destroyed) {
-                            fRegionEventCallback(i);
-                            el->second = i.event;
-                            ++fNumObservedEvents;
-                        } else {
-                            // LOG(debug) << "ignoring event " << i.id << ": incoming: " << i.event << ", stored: " << el->second;
+                    for (const auto& i : infos) {
+                        auto el = fObservedRegionEvents.find({i.id, i.managed});
+                        if (el == fObservedRegionEvents.end()) { // if event id has not been observed
+                            fObservedRegionEvents.emplace(std::make_pair(i.id, i.managed), i.event);
+                            // if a region has been created and destroyed rapidly, we could see 'destroyed' without ever seeing 'created'
+                            // TODO: do we care to show 'created' events if we know region is already destroyed?
+                            if (i.event == RegionEvent::created) {
+                                fRegionEventCallback(i);
+                                ++fNumObservedEvents;
+                            } else {
+                                fNumObservedEvents += 2;
+                            }
+                        } else { // if event id has been observed (expected - there are two events per id - created & destroyed)
+                            // fire a callback if we have observed 'created' event and incoming is 'destroyed'
+                            if (el->second == RegionEvent::created && i.event == RegionEvent::destroyed) {
+                                fRegionEventCallback(i);
+                                el->second = i.event;
+                                ++fNumObservedEvents;
+                            } else {
+                                // LOG(debug) << "ignoring event " << i.id << ": incoming: " << i.event << ", stored: " << el->second;
+                            }
                         }
                     }
+                } catch (const boost::interprocess::interprocess_exception& e) {
+                    LOG(error) << "RegionEventsSubscription: could not acquire session mutex: " << e.what();
                 }
             }
             // TODO: do better than polling here, without adding too much shmem contention
@@ -773,6 +779,10 @@ class Manager
     void CleanupIfLast()
     {
         using namespace boost::interprocess;
+
+        if (!fDeviceCounter) {
+            return;
+        }
 
         bool lastRemoved = false;
         try {
