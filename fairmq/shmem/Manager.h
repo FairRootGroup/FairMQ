@@ -26,6 +26,7 @@
 #include <boost/interprocess/sync/named_mutex.hpp>
 
 #include <algorithm> // max
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef> // max_align_t, std::size_t
@@ -114,108 +115,103 @@ class Manager
         }
 
         if (autolaunchMonitor) {
-            boost::interprocess::scoped_lock<boost::interprocess::interprocess_mutex> lock(*fShmMtx);
             StartMonitor(fShmId);
         }
 
         fHeartbeatThread = std::thread(&Manager::Heartbeats, this);
 
         try {
-            boost::interprocess::scoped_lock<boost::interprocess::interprocess_mutex> lock(*fShmMtx);
-
-            SessionInfo* sessionInfo = fManagementSegment.find<SessionInfo>(unique_instance).first;
-            if (sessionInfo) {
-                LOG(debug) << "session info found, name: " << sessionInfo->fSessionName << ", creator id: " << sessionInfo->fCreatorId;
-            } else {
-                LOG(debug) << "no session info found, creating and initializing";
-                sessionInfo = fManagementSegment.construct<SessionInfo>(unique_instance)(sessionName.c_str(), geteuid(), fShmVoidAlloc);
-                LOG(debug) << "initialized session info, name: " << sessionInfo->fSessionName << ", creator id: " << sessionInfo->fCreatorId;
-            }
-
-            fEventCounter = fManagementSegment.find<EventCounter>(unique_instance).first;
-            if (fEventCounter) {
-                LOG(trace) << "event counter found: " << fEventCounter->fCount;
-            } else {
-                LOG(trace) << "no event counter found, creating one and initializing with 0";
-                fEventCounter = fManagementSegment.construct<EventCounter>(unique_instance)(0);
-                LOG(trace) << "initialized event counter with: " << fEventCounter->fCount;
-            }
-
-            fDeviceCounter = fManagementSegment.find<DeviceCounter>(unique_instance).first;
-            if (fDeviceCounter) {
-                LOG(trace) << "device counter found, with value of " << fDeviceCounter->fCount << ". incrementing.";
-                (fDeviceCounter->fCount)++;
-                LOG(trace) << "incremented device counter, now: " << fDeviceCounter->fCount;
-            } else {
-                LOG(trace) << "no device counter found, creating one and initializing with 1";
-                fDeviceCounter = fManagementSegment.construct<DeviceCounter>(unique_instance)(1);
-                LOG(trace) << "initialized device counter with: " << fDeviceCounter->fCount;
-            }
-
-            fShmSegments = fManagementSegment.find_or_construct<Uint16SegmentInfoHashMap>(unique_instance)(fShmVoidAlloc);
-            fShmRegions = fManagementSegment.find_or_construct<Uint16RegionInfoHashMap>(unique_instance)(fShmVoidAlloc);
-
             bool createdSegment = false;
 
-            try {
-                std::string segmentName = MakeShmName(fShmId, "m", fSegmentId);
-                auto it = fShmSegments->find(fSegmentId);
-                if (it == fShmSegments->end()) {
-                    // no segment with given id exists, creating
-                    if (allocationAlgorithm == "rbtree_best_fit") {
-                        fSegments.emplace(fSegmentId, RBTreeBestFitSegment(open_or_create, segmentName.c_str(), size));
-                        fShmSegments->emplace(fSegmentId, AllocationAlgorithm::rbtree_best_fit);
-                    } else if (allocationAlgorithm == "simple_seq_fit") {
-                        fSegments.emplace(fSegmentId, SimpleSeqFitSegment(open_or_create, segmentName.c_str(), size));
-                        fShmSegments->emplace(fSegmentId, AllocationAlgorithm::simple_seq_fit);
-                    }
-                    if (mlockSegmentOnCreation) {
-                        MlockSegment(fSegmentId);
-                    }
-                    if (zeroSegmentOnCreation) {
-                        ZeroSegment(fSegmentId);
-                    }
-                    createdSegment = true;
+            {
+                boost::interprocess::scoped_lock<boost::interprocess::interprocess_mutex> lock(*fShmMtx);
+
+                SessionInfo* sessionInfo = fManagementSegment.find<SessionInfo>(unique_instance).first;
+                if (sessionInfo) {
+                    LOG(debug) << "session info found, name: " << sessionInfo->fSessionName << ", creator id: " << sessionInfo->fCreatorId;
                 } else {
-                    // found segment with the given id, opening
-                    if (it->second.fAllocationAlgorithm == AllocationAlgorithm::rbtree_best_fit) {
-                        fSegments.emplace(fSegmentId, RBTreeBestFitSegment(open_or_create, segmentName.c_str(), size));
-                        if (allocationAlgorithm != "rbtree_best_fit") {
-                            LOG(warn) << "Allocation algorithm of the opened segment is rbtree_best_fit, but requested is " << allocationAlgorithm << ". Ignoring requested setting.";
-                            allocationAlgorithm = "rbtree_best_fit";
+                    LOG(debug) << "no session info found, creating and initializing";
+                    sessionInfo = fManagementSegment.construct<SessionInfo>(unique_instance)(sessionName.c_str(), geteuid(), fShmVoidAlloc);
+                    LOG(debug) << "initialized session info, name: " << sessionInfo->fSessionName << ", creator id: " << sessionInfo->fCreatorId;
+                }
+
+                fEventCounter = fManagementSegment.find<EventCounter>(unique_instance).first;
+                if (fEventCounter) {
+                    LOG(trace) << "event counter found: " << fEventCounter->fCount;
+                } else {
+                    LOG(trace) << "no event counter found, creating one and initializing with 0";
+                    fEventCounter = fManagementSegment.construct<EventCounter>(unique_instance)(0);
+                    LOG(trace) << "initialized event counter with: " << fEventCounter->fCount;
+                }
+
+                fDeviceCounter = fManagementSegment.find<DeviceCounter>(unique_instance).first;
+                if (fDeviceCounter) {
+                    LOG(trace) << "device counter found, with value of " << fDeviceCounter->fCount << ". incrementing.";
+                    (fDeviceCounter->fCount)++;
+                    LOG(trace) << "incremented device counter, now: " << fDeviceCounter->fCount;
+                } else {
+                    LOG(trace) << "no device counter found, creating one and initializing with 1";
+                    fDeviceCounter = fManagementSegment.construct<DeviceCounter>(unique_instance)(1);
+                    LOG(trace) << "initialized device counter with: " << fDeviceCounter->fCount;
+                }
+
+                fShmSegments = fManagementSegment.find_or_construct<Uint16SegmentInfoHashMap>(unique_instance)(fShmVoidAlloc);
+                fShmRegions = fManagementSegment.find_or_construct<Uint16RegionInfoHashMap>(unique_instance)(fShmVoidAlloc);
+
+                try {
+                    std::string segmentName = MakeShmName(fShmId, "m", fSegmentId);
+                    auto it = fShmSegments->find(fSegmentId);
+                    if (it == fShmSegments->end()) {
+                        // no segment with given id exists, creating
+                        if (allocationAlgorithm == "rbtree_best_fit") {
+                            fSegments.emplace(fSegmentId, RBTreeBestFitSegment(open_or_create, segmentName.c_str(), size));
+                            fShmSegments->emplace(fSegmentId, AllocationAlgorithm::rbtree_best_fit);
+                        } else if (allocationAlgorithm == "simple_seq_fit") {
+                            fSegments.emplace(fSegmentId, SimpleSeqFitSegment(open_or_create, segmentName.c_str(), size));
+                            fShmSegments->emplace(fSegmentId, AllocationAlgorithm::simple_seq_fit);
                         }
+                        createdSegment = true;
                     } else {
-                        fSegments.emplace(fSegmentId, SimpleSeqFitSegment(open_or_create, segmentName.c_str(), size));
-                        if (allocationAlgorithm != "simple_seq_fit") {
-                            LOG(warn) << "Allocation algorithm of the opened segment is simple_seq_fit, but requested is " << allocationAlgorithm << ". Ignoring requested setting.";
-                            allocationAlgorithm = "simple_seq_fit";
+                        // found segment with the given id, opening
+                        if (it->second.fAllocationAlgorithm == AllocationAlgorithm::rbtree_best_fit) {
+                            fSegments.emplace(fSegmentId, RBTreeBestFitSegment(open_or_create, segmentName.c_str(), size));
+                            if (allocationAlgorithm != "rbtree_best_fit") {
+                                LOG(warn) << "Allocation algorithm of the opened segment is rbtree_best_fit, but requested is " << allocationAlgorithm << ". Ignoring requested setting.";
+                                allocationAlgorithm = "rbtree_best_fit";
+                            }
+                        } else {
+                            fSegments.emplace(fSegmentId, SimpleSeqFitSegment(open_or_create, segmentName.c_str(), size));
+                            if (allocationAlgorithm != "simple_seq_fit") {
+                                LOG(warn) << "Allocation algorithm of the opened segment is simple_seq_fit, but requested is " << allocationAlgorithm << ". Ignoring requested setting.";
+                                allocationAlgorithm = "simple_seq_fit";
+                            }
                         }
                     }
+                    LOG(debug) << (createdSegment ? "Created" : "Opened") << " managed shared memory segment " << "fmq_" << fShmId << "_m_" << fSegmentId
+                        << ". Size: " << std::visit([](auto& s) { return s.get_size(); }, fSegments.at(fSegmentId)) << " bytes."
+                        << " Available: " << std::visit([](auto& s) { return s.get_free_memory(); }, fSegments.at(fSegmentId)) << " bytes."
+                        << " Allocation algorithm: " << allocationAlgorithm;
+                } catch (interprocess_exception& bie) {
+                    LOG(error) << "Failed to create/open shared memory segment '" << "fmq_" << fShmId << "_m_" << fSegmentId << "': " << bie.what();
+                    throw TransportError(tools::ToString("Failed to create/open shared memory segment '", "fmq_", fShmId, "_m_", fSegmentId, "': ", bie.what()));
                 }
-                LOG(debug) << (createdSegment ? "Created" : "Opened") << " managed shared memory segment " << "fmq_" << fShmId << "_m_" << fSegmentId
-                    << ". Size: " << std::visit([](auto& s) { return s.get_size(); }, fSegments.at(fSegmentId)) << " bytes."
-                    << " Available: " << std::visit([](auto& s) { return s.get_free_memory(); }, fSegments.at(fSegmentId)) << " bytes."
-                    << " Allocation algorithm: " << allocationAlgorithm;
-            } catch (interprocess_exception& bie) {
-                LOG(error) << "Failed to create/open shared memory segment '" << "fmq_" << fShmId << "_m_" << fSegmentId << "': " << bie.what();
-                throw TransportError(tools::ToString("Failed to create/open shared memory segment '", "fmq_", fShmId, "_m_", fSegmentId, "': ", bie.what()));
+
+#ifdef FAIRMQ_DEBUG_MODE
+                fMsgDebug = fManagementSegment.find_or_construct<Uint16MsgDebugMapHashMap>(unique_instance)(fShmVoidAlloc);
+                fShmMsgCounters = fManagementSegment.find_or_construct<Uint16MsgCounterHashMap>(unique_instance)(fShmVoidAlloc);
+#endif
             }
 
-            if (mlockSegment) {
+            if (mlockSegment || (createdSegment && mlockSegmentOnCreation)) {
                 MlockSegment(fSegmentId);
             }
-            if (zeroSegment) {
+            if (zeroSegment || (createdSegment && zeroSegmentOnCreation)) {
                 ZeroSegment(fSegmentId);
             }
 
             if (createdSegment) {
                 (fEventCounter->fCount)++;
             }
-
-#ifdef FAIRMQ_DEBUG_MODE
-            fMsgDebug = fManagementSegment.find_or_construct<Uint16MsgDebugMapHashMap>(unique_instance)(fShmVoidAlloc);
-            fShmMsgCounters = fManagementSegment.find_or_construct<Uint16MsgCounterHashMap>(unique_instance)(fShmVoidAlloc);
-#endif
         } catch (...) {
             StopHeartbeats();
             CleanupIfLast();
@@ -306,47 +302,51 @@ class Manager
             {
                 // lock order: fLocalRegionsMtx before fShmMtx (see GetRegion())
                 std::lock_guard<std::mutex> lock(fLocalRegionsMtx);
-                boost::interprocess::scoped_lock<boost::interprocess::interprocess_mutex> shmLock(*fShmMtx);
 
-                if (!cfg.id.has_value()) {
-                    RegionCounter* rc = fManagementSegment.find<RegionCounter>(unique_instance).first;
-
-                    if (rc) {
-                        LOG(trace) << "region counter found, with value of " << rc->fCount << ". incrementing.";
-                        (rc->fCount)++;
-                        LOG(trace) << "incremented region counter, now: " << rc->fCount;
-                    } else {
-                        LOG(trace) << "no region counter found, creating one and initializing with 1024";
-                        rc = fManagementSegment.construct<RegionCounter>(unique_instance)(1024);
-                        LOG(trace) << "initialized region counter with: " << rc->fCount;
-                    }
-
-                    cfg.id = rc->fCount;
-                }
-
-                const uint16_t id = cfg.id.value();
-
+                uint16_t id = 0;
                 UnmanagedRegion* region = nullptr;
 
-                auto it = fRegions.find(id);
-                if (it != fRegions.end()) {
-                    region = it->second.get();
-                    if (region->fControlling) {
-                        LOG(error) << "Unmanaged Region with id " << id << " already exists. Only unique IDs per session are allowed.";
-                        throw TransportError(tools::ToString("Unmanaged Region with id ", id, " already exists. Only unique IDs per session are allowed."));
+                {
+                    boost::interprocess::scoped_lock<boost::interprocess::interprocess_mutex> shmLock(*fShmMtx);
+
+                    if (!cfg.id.has_value()) {
+                        RegionCounter* rc = fManagementSegment.find<RegionCounter>(unique_instance).first;
+
+                        if (rc) {
+                            LOG(trace) << "region counter found, with value of " << rc->fCount << ". incrementing.";
+                            (rc->fCount)++;
+                            LOG(trace) << "incremented region counter, now: " << rc->fCount;
+                        } else {
+                            LOG(trace) << "no region counter found, creating one and initializing with 1024";
+                            rc = fManagementSegment.construct<RegionCounter>(unique_instance)(1024);
+                            LOG(trace) << "initialized region counter with: " << rc->fCount;
+                        }
+
+                        cfg.id = rc->fCount;
                     }
 
-                    LOG(debug) << "Unmanaged region (view) already present, promoting to controller";
-                    region->BecomeController(cfg);
-                } else {
-                    // we need to update local config, if the region information already exists
-                    auto info = fShmRegions->find(id);
-                    if (info != fShmRegions->end()) {
-                        cfg.rcSegmentSize = info->second.fRCSegmentSize;
-                    }
+                    id = cfg.id.value();
 
-                    auto res = fRegions.emplace(id, std::make_unique<UnmanagedRegion>(fShmId, size, true, cfg));
-                    region = res.first->second.get();
+                    auto it = fRegions.find(id);
+                    if (it != fRegions.end()) {
+                        region = it->second.get();
+                        if (region->fControlling) {
+                            LOG(error) << "Unmanaged Region with id " << id << " already exists. Only unique IDs per session are allowed.";
+                            throw TransportError(tools::ToString("Unmanaged Region with id ", id, " already exists. Only unique IDs per session are allowed."));
+                        }
+
+                        LOG(debug) << "Unmanaged region (view) already present, promoting to controller";
+                        region->BecomeController(cfg);
+                    } else {
+                        // we need to update local config, if the region information already exists
+                        auto info = fShmRegions->find(id);
+                        if (info != fShmRegions->end()) {
+                            cfg.rcSegmentSize = info->second.fRCSegmentSize;
+                        }
+
+                        auto res = fRegions.emplace(id, std::make_unique<UnmanagedRegion>(fShmId, size, true, cfg, true));
+                        region = res.first->second.get();
+                    }
                 }
                 // LOG(debug) << "Created region with id '" << id << "', path: '" << cfg.path << "', flags: '" << cfg.creationFlags << "'";
 
@@ -585,40 +585,47 @@ class Manager
     {
         std::unique_lock<std::mutex> lock(fRegionEventsMtx);
 
-        while (fRegionEventsSubscriptionActive) {
+        while (fRegionEventsSubscriptionActive.load()) {
             if (fNumObservedEvents != fEventCounter->fCount) {
+                lock.unlock();
                 try {
                     auto infos = GetRegionInfo();
 
-                    for (const auto& i : infos) {
-                        auto el = fObservedRegionEvents.find({i.id, i.managed});
-                        if (el == fObservedRegionEvents.end()) { // if event id has not been observed
-                            fObservedRegionEvents.emplace(std::make_pair(i.id, i.managed), i.event);
-                            // if a region has been created and destroyed rapidly, we could see 'destroyed' without ever seeing 'created'
-                            // TODO: do we care to show 'created' events if we know region is already destroyed?
-                            if (i.event == RegionEvent::created) {
-                                fRegionEventCallback(i);
-                                ++fNumObservedEvents;
-                            } else {
-                                fNumObservedEvents += 2;
-                            }
-                        } else { // if event id has been observed (expected - there are two events per id - created & destroyed)
-                            // fire a callback if we have observed 'created' event and incoming is 'destroyed'
-                            if (el->second == RegionEvent::created && i.event == RegionEvent::destroyed) {
-                                fRegionEventCallback(i);
-                                el->second = i.event;
-                                ++fNumObservedEvents;
-                            } else {
-                                // LOG(debug) << "ignoring event " << i.id << ": incoming: " << i.event << ", stored: " << el->second;
+                    if (fRegionEventsSubscriptionActive.load()) {
+                        for (const auto& i : infos) {
+                            auto el = fObservedRegionEvents.find({i.id, i.managed});
+                            if (el == fObservedRegionEvents.end()) { // if event id has not been observed
+                                fObservedRegionEvents.emplace(std::make_pair(i.id, i.managed), i.event);
+                                // if a region has been created and destroyed rapidly, we could see 'destroyed' without ever seeing 'created'
+                                // TODO: do we care to show 'created' events if we know region is already destroyed?
+                                if (i.event == RegionEvent::created) {
+                                    fRegionEventCallback(i);
+                                    ++fNumObservedEvents;
+                                } else {
+                                    fNumObservedEvents += 2;
+                                }
+                            } else { // if event id has been observed (expected - there are two events per id - created & destroyed)
+                                // fire a callback if we have observed 'created' event and incoming is 'destroyed'
+                                if (el->second == RegionEvent::created && i.event == RegionEvent::destroyed) {
+                                    fRegionEventCallback(i);
+                                    el->second = i.event;
+                                    ++fNumObservedEvents;
+                                } else {
+                                    // LOG(debug) << "ignoring event " << i.id << ": incoming: " << i.event << ", stored: " << el->second;
+                                }
                             }
                         }
                     }
                 } catch (const boost::interprocess::interprocess_exception& e) {
                     LOG(error) << "RegionEventsSubscription: could not acquire session mutex: " << e.what();
                 }
+                lock.lock();
+            }
+            if (!fRegionEventsSubscriptionActive.load()) {
+                break;
             }
             // TODO: do better than polling here, without adding too much shmem contention
-            fRegionEventsCV.wait_for(lock, std::chrono::milliseconds(50), [&] { return !fRegionEventsSubscriptionActive; });
+            fRegionEventsCV.wait_for(lock, std::chrono::milliseconds(50), [&] { return !fRegionEventsSubscriptionActive.load(); });
         }
     }
 
@@ -883,7 +890,7 @@ class Manager
     std::condition_variable fHeartbeatsCV;
     bool fBeatTheHeart;
 
-    bool fRegionEventsSubscriptionActive;
+    std::atomic<bool> fRegionEventsSubscriptionActive;
     std::atomic<bool> fInterrupted;
 
     int fBadAllocMaxAttempts;
