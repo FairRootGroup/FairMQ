@@ -57,7 +57,7 @@ jobs:
       # the tarball
       - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
@@ -80,7 +80,7 @@ jobs:
       image: gitlab-registry.in2p3.fr/escape2020/wp3/eossr:v1.0
 
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: dist
 
@@ -97,7 +97,7 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: dist
 
