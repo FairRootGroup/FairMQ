@@ -18,12 +18,16 @@
 
 #include <fairlogger/Logger.h>
 
+#include <boost/interprocess/shared_memory_object.hpp>
+
 #include <helper/Sync.h>
 
 #include <helper/Transport.h>
 #include <helper/TransportParam.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <map>
@@ -410,6 +414,97 @@ void RegionLockOrder(const string& name)
     creator.Join();
 }
 
+// Two devices create the region with the same ID at the same time. One of them
+// creates the region, and the other one must open it.
+void RegionConcurrentCreation()
+{
+    constexpr int rounds = 10;
+
+    for (int i = 0; i < rounds; ++i) {
+        ProgOptions config;
+        test::Configure(config);
+        config.SetProperty<bool>("shm-monitor", false);
+
+        fair::mq::RegionConfig rCfg;
+        rCfg.id = 100;
+        rCfg.removeOnDestruction = false; // the last factory removes the region
+
+        array<shared_ptr<TransportFactory>, 2> factories;
+        array<UnmanagedRegionPtr, 2> regions;
+        for (auto& factory : factories) {
+            factory = TransportFactory::CreateTransportFactory("shmem", tools::Uuid(), &config);
+        }
+
+        atomic<int> ready = 0;
+        auto create = [&](size_t n) {
+            ++ready;
+            while (ready < 2) {}
+            EXPECT_NO_THROW(regions[n] = factories[n]->CreateUnmanagedRegion(1000000, [](void*, size_t, void*) {}, rCfg));
+        };
+        thread other(create, 1);
+        create(0);
+        other.join();
+
+        ASSERT_NE(regions[0], nullptr) << "round " << i;
+        ASSERT_NE(regions[1], nullptr) << "round " << i;
+    }
+}
+
+// A device opens a region while its creator still zeroes it. The creator must
+// not overwrite the data of the device.
+void RegionOpenDuringZeroing()
+{
+    constexpr size_t size = 100000000;
+    constexpr uint16_t id = 100;
+
+    ProgOptions config;
+    auto const session = test::Configure(config);
+    config.SetProperty<bool>("shm-monitor", false);
+
+    auto factory1 = TransportFactory::CreateTransportFactory("shmem", tools::Uuid(), &config);
+    auto factory2 = TransportFactory::CreateTransportFactory("shmem", tools::Uuid(), &config);
+
+    UnmanagedRegionPtr region1 = nullptr;
+    thread creator([&] {
+        fair::mq::RegionConfig rCfg;
+        rCfg.id = id;
+        rCfg.removeOnDestruction = false; // the last factory removes the region
+        rCfg.zero = true;
+        EXPECT_NO_THROW(region1 = factory1->CreateUnmanagedRegion(size, [](void*, size_t, void*) {}, rCfg));
+    });
+
+    auto const name = shmem::MakeShmName(shmem::makeShmIdStr(session), "rg", id);
+    bool const present = test::WaitUntil([&] {
+        try {
+            using namespace boost::interprocess;
+            shared_memory_object const object(open_only, name.c_str(), read_only);
+            offset_t objectSize = 0;
+            return object.get_size(objectSize) && objectSize == static_cast<offset_t>(size);
+        } catch (boost::interprocess::interprocess_exception&) {
+            return false;
+        }
+    });
+
+    array<char, 100> data{};
+    data.fill('x');
+    fair::mq::RegionConfig rCfg;
+    rCfg.id = id;
+    rCfg.removeOnDestruction = false;
+    UnmanagedRegionPtr region2 = nullptr;
+    EXPECT_NO_THROW(region2 = factory2->CreateUnmanagedRegion(size, [](void*, size_t, void*) {}, rCfg));
+    char* end = nullptr;
+    if (region2) {
+        end = static_cast<char*>(region2->GetData()) + size - data.size();
+        copy(data.begin(), data.end(), end);
+    }
+    creator.join();
+
+    ASSERT_TRUE(present);
+    ASSERT_NE(region1, nullptr);
+    ASSERT_NE(region2, nullptr);
+    EXPECT_TRUE(equal(data.begin(), data.end(), end)) << "the creator overwrote the data";
+}
+
 TEST(RegionsSizeMismatch, shmem)
 {
     RegionsSizeMismatch();
@@ -442,6 +537,16 @@ INSTANTIATE_TEST_SUITE_P(, Regions, test::BasicTransports(), test::TransportPara
 TEST(LockOrder, shmem)
 {
     RegionLockOrder("region_lock_order");
+}
+
+TEST(ConcurrentCreation, shmem)
+{
+    RegionConcurrentCreation();
+}
+
+TEST(OpenDuringZeroing, shmem)
+{
+    RegionOpenDuringZeroing();
 }
 
 TEST(EventSubscriptionsExternalRegion, shmem)

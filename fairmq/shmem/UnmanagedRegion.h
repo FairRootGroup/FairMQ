@@ -21,6 +21,8 @@
 #include <boost/interprocess/managed_shared_memory.hpp>
 #include <boost/interprocess/file_mapping.hpp>
 #include <boost/interprocess/ipc/message_queue.hpp>
+#include <boost/interprocess/sync/interprocess_mutex.hpp>
+#include <boost/interprocess/sync/scoped_lock.hpp>
 
 #include <algorithm> // min
 #include <atomic>
@@ -55,7 +57,7 @@ struct UnmanagedRegion
         : UnmanagedRegion(shmId, cfg.size, true, std::move(cfg))
     {}
 
-    UnmanagedRegion(const std::string& shmId, uint64_t size, bool controlling, RegionConfig cfg)
+    UnmanagedRegion(const std::string& shmId, uint64_t size, bool controlling, RegionConfig cfg, bool shmMtxLocked = false)
         : fControlling(controlling)
         , fRemoveOnDestruction(cfg.removeOnDestruction)
         , fLinger(cfg.linger)
@@ -149,7 +151,7 @@ struct UnmanagedRegion
         InitializeRefCountSegment(fRcSegmentSize);
 
         if (fControlling && created) {
-            Register(shmId, cfg);
+            Register(shmId, cfg, shmMtxLocked);
         }
 
         LOG(debug) << (created ? "Created" : "Opened") << " unmanaged shared memory region: " << fName << " (" << (fControlling ? "controller" : "viewer") << "), refCount segment size: " << fRcSegmentSize;
@@ -282,11 +284,16 @@ struct UnmanagedRegion
         return regionCfg;
     }
 
-    static void Register(const std::string& shmId, const RegionConfig& cfg)
+    static void Register(const std::string& shmId, const RegionConfig& cfg, bool shmMtxLocked = false)
     {
         using namespace boost::interprocess;
         LOG(debug) << "Registering unmanaged shared memory region with id " << cfg.id.value();
         managed_shared_memory mngSegment(open_or_create, MakeShmName(shmId, "mng").c_str(), kManagementSegmentSize);
+        scoped_lock<interprocess_mutex> shmLock;
+        if (!shmMtxLocked) {
+            interprocess_mutex* shmMtx = mngSegment.find_or_construct<interprocess_mutex>(unique_instance)();
+            shmLock = scoped_lock<interprocess_mutex>(*shmMtx);
+        }
         VoidAlloc alloc(mngSegment.get_segment_manager());
 
         Uint16RegionInfoHashMap* shmRegions = mngSegment.find_or_construct<Uint16RegionInfoHashMap>(unique_instance)(alloc);
